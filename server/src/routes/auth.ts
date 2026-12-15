@@ -1,0 +1,106 @@
+import bcrypt from "bcryptjs";
+import { type Response, Router } from "express";
+import jwt from "jsonwebtoken";
+import { User } from "../models/User";
+import { AuthRequest, requireAuth } from "../middleware/auth";
+
+const router = Router();
+
+function setAuthCookie(res: Response, userId: string) {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error("JWT_SECRET is missing in server/.env");
+  }
+
+  const token = jwt.sign({ userId }, secret, { expiresIn: "7d" });
+
+  res.cookie("token", token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
+}
+
+router.post("/signup", async (req, res) => {
+  const { username, email, password } = req.body ?? {};
+
+  if (!username || !email || !password) {
+    res
+      .status(400)
+      .json({ error: "Username, Email and Password are required" });
+    return;
+  }
+
+  if (typeof password !== "string" || password.length < 8) {
+    res
+      .status(400)
+      .json({ error: "Password must be at least 8 characters long" });
+    return;
+  }
+
+  const normalizedEmail = String(email).trim().toLowerCase();
+  const trimmedUsername = String(username).trim();
+
+  const existing = await User.findOne({
+    $or: [{ email: normalizedEmail }, { username: trimmedUsername }],
+  });
+  if (existing) {
+    res.status(409).json({ error: "Username or email already in use" });
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+  const user = await User.create({
+    username: trimmedUsername,
+    email: normalizedEmail,
+    passwordHash,
+  });
+
+  setAuthCookie(res, user.id);
+  res.json({
+    user: { id: user.id, username: user.username, email: user.email },
+  });
+});
+
+router.post("/login", async (req, res) => {
+  const { email, password } = req.body ?? {};
+  if (!email || !password) {
+    res.status(400).json({
+      error: "Email and password are required",
+    });
+    return;
+  }
+  const normalizedEmail = String(email).trim().toLowerCase();
+  const user = await User.findOne({ email: normalizedEmail });
+
+  if (!user || !(await bcrypt.compare(String(password), user.passwordHash))) {
+    res.status(401).json({
+      error: "Invalid email or password",
+    });
+    return;
+  }
+  setAuthCookie(res, user.id);
+  res.json({
+    user: { id: user.id, username: user.username, email: user.email },
+  });
+});
+
+router.post("/logout", (_req, res) => {
+  res.clearCookie("token");
+  res.json({ ok: true });
+});
+
+router.get("/me", requireAuth, async (req: AuthRequest, res) => {
+  const user = await User.findById(req.userId).select("-passwordHash");
+  if (!user) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+
+  res.json({
+    user: { id: user.id, username: user.username, email: user.email },
+  });
+});
+
+export default router;
