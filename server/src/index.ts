@@ -1,12 +1,16 @@
 import express from "express";
 import mongoose from "mongoose";
-
+import cookieParser from "cookie-parser";
+import authRouter from "./routes/auth.js";
 const app = express();
 app.use(express.json());
+app.use(cookieParser());
 
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true, db: mongoose.connection.readyState === 1 });
 });
+
+app.use("/api/auth", authRouter);
 
 const uri = process.env.MONGODB_URI;
 if (!uri) throw new Error("MONGODB_URI is missing in server/.env");
