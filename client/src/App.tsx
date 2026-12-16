@@ -1,81 +1,65 @@
-import { useEffect, useState, type SubmitEvent } from "react";
-
-interface User {
-  id: string;
-  username: string;
-  email: string;
-}
+import { useState, type SubmitEvent } from "react";
+import FriendsPanel from "./components/FriendsPanel";
+import {
+  useGetMeQuery,
+  useLoginMutation,
+  useLogoutMutation,
+  useSignupMutation,
+} from "./store/api";
 
 export default function App() {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const { data, isLoading, isError } = useGetMeQuery();
+  const [login] = useLoginMutation();
+  const [signup] = useSignupMutation();
+  const [logout] = useLogoutMutation();
 
+  const [mode, setMode] = useState<"login" | "signup">("login");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    fetch("/api/auth/me", { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.user) setUser(data.user);
-      })
-      .finally(() => setLoading(false));
-  }, []);
+  const user = isError ? null : data?.user;
 
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
 
-    const endpoint = mode === "signup" ? "/api/auth/signup" : "/api/auth/login";
-    const body =
-      mode === "signup" ? { username, email, password } : { email, password };
-
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify(body),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || "Something went wrong");
-      return;
+    try {
+      if (mode === "signup") {
+        await signup({ username, email, password }).unwrap();
+      } else {
+        await login({ email, password }).unwrap();
+      }
+      setUsername("");
+      setEmail("");
+      setPassword("");
+    } catch (err) {
+      const message =
+        (err as { data?: { error?: string } })?.data?.error ??
+        "Something went wrong";
+      setError(message);
     }
-
-    setUser(data.user);
-    setUsername("");
-    setEmail("");
-    setPassword("");
   }
 
-  async function handleLogout() {
-    await fetch("/api/auth/logout", {
-      method: "POST",
-      credentials: "include",
-    });
-    setUser(null);
-  }
-
-  if (loading) return <p>Loading...</p>;
+  if (isLoading) return <p>Loading...</p>;
 
   if (user) {
     return (
-      <main style={{ maxWidth: 400, margin: "4rem auto", padding: "1rem" }}>
+      <main style={{ maxWidth: 480, margin: "4rem auto", padding: "1rem" }}>
         <h1>SquadFold</h1>
         <p>
-          {" "}
-          Signed in as <strong>{user.username}</strong> <em>{user.email}</em>
+          Signed in as <strong>{user.username}</strong> <em>({user.email})</em>
         </p>
-        <button type="button" onClick={handleLogout}>
+        <button type="button" onClick={() => logout()}>
           Log out
         </button>
+
+        <FriendsPanel />
       </main>
     );
   }
+
   return (
     <main style={{ maxWidth: 400, margin: "4rem auto", padding: "1rem" }}>
       <h1>SquadFold</h1>
@@ -108,7 +92,6 @@ export default function App() {
           required
         />
         {error && <p style={{ color: "crimson", margin: 0 }}>{error}</p>}
-
         <button type="submit">{mode === "login" ? "Log in" : "Sign up"}</button>
       </form>
       <p style={{ marginTop: "1rem" }}>
