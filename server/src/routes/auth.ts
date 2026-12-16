@@ -41,9 +41,14 @@ router.post("/signup", async (req, res) => {
 
   const normalizedEmail = String(email).trim().toLowerCase();
   const trimmedUsername = String(username).trim();
+  const normalizedUsername = trimmedUsername.toLowerCase();
 
   const existing = await User.findOne({
-    $or: [{ email: normalizedEmail }, { username: trimmedUsername }],
+    $or: [
+      { email: normalizedEmail },
+      { usernameLower: normalizedUsername },
+      { username: trimmedUsername },
+    ],
   });
   if (existing) {
     res.status(409).json({ error: "Username or email already in use" });
@@ -53,6 +58,7 @@ router.post("/signup", async (req, res) => {
   const passwordHash = await bcrypt.hash(password, 10);
   const user = await User.create({
     username: trimmedUsername,
+    usernameLower: normalizedUsername,
     email: normalizedEmail,
     passwordHash,
   });
