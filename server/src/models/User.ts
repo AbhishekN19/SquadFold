@@ -28,6 +28,11 @@ const userSchema = new Schema(
       type: String,
       required: true,
     },
+    steamId: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
   },
   { timestamps: true },
 );
