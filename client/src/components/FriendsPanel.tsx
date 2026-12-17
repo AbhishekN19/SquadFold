@@ -1,199 +1,281 @@
-import { useState, type SubmitEvent } from "react";
 import {
-  useAcceptFriendRequestMutation,
-  useGetFriendsQuery,
-  useRemoveFriendshipMutation,
-  useSendFriendRequestMutation,
-  type FriendEntry,
-} from "../store/api";
+  Badge,
+  Box,
+  Button,
+  Dialog,
+  Heading,
+  HStack,
+  Input,
+  Separator,
+  Spinner,
+  Text,
+  VStack,
+} from "@chakra-ui/react";
+import { useState, type SubmitEvent } from "react";
+import { useFriends } from "../features/friends";
+import {
+  goldButtonProps,
+  listRowProps,
+  outlineButtonProps,
+  primaryButtonProps,
+  squadCardProps,
+  squadInputProps,
+} from "../theme";
 
-function getErrorMessage(err: unknown): string {
+function CountBadge({ count }: { count: number }) {
   return (
-    (err as { data?: { error?: string } })?.data?.error ??
-    "Something went wrong"
+    <Badge
+      bg="rgba(244, 175, 27, 0.16)"
+      color="brand.gold"
+      borderWidth="1px"
+      borderColor="rgba(244, 175, 27, 0.45)"
+      borderRadius="full"
+      px={2}
+      fontSize="xs"
+    >
+      {count}
+    </Badge>
   );
 }
 
 export default function FriendsPanel() {
-  const { data, isLoading, isError } = useGetFriendsQuery();
-  const [sendRequest] = useSendFriendRequestMutation();
-  const [acceptRequest] = useAcceptFriendRequestMutation();
-  const [removeFriendship] = useRemoveFriendshipMutation();
+  const {
+    friends,
+    incomingRequests,
+    outgoingRequests,
+    isLoading,
+    isError,
+    isSending,
+    isRemoving,
+    friendToRemove,
+    error,
+    success,
+    sendRequest,
+    acceptRequest,
+    removeFriendship,
+    openRemoveModal,
+    closeRemoveModal,
+    confirmRemove,
+  } = useFriends();
 
   const [username, setUsername] = useState("");
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [friendToRemove, setFriendToRemove] = useState<FriendEntry | null>(
-    null,
-  );
 
   async function handleSend(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError("");
-    setSuccess("");
-
-    try {
-      await sendRequest({ username }).unwrap();
-      setSuccess(`Friend request sent to ${username.trim()}`);
-      setUsername("");
-    } catch (err) {
-      setError(getErrorMessage(err));
-    }
+    const ok = await sendRequest(username);
+    if (ok) setUsername("");
   }
 
-  async function handleConfirmRemove() {
-    if (!friendToRemove) return;
-    setError("");
-    try {
-      await removeFriendship(friendToRemove.friendshipId).unwrap();
-      setFriendToRemove(null);
-    } catch (err) {
-      setError(getErrorMessage(err));
-      setFriendToRemove(null);
-    }
-  }
-
-  if (isLoading) return <p>Loading friends...</p>;
-  if (isError || !data) return <p>Could not load friends.</p>;
+  if (isLoading) return <Spinner mt={6} color="brand.cyan" />;
+  if (isError) return <Text color="#FF5C77">Could not load squad.</Text>;
 
   return (
-    <section style={{ marginTop: "2rem" }}>
-      <h2>Friends</h2>
-
-      <form
-        onSubmit={handleSend}
-        style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }}
+    <Box {...squadCardProps}>
+      <Heading
+        size="md"
+        letterSpacing="0.04em"
+        textTransform="uppercase"
+        mb={1}
       >
-        <input
-          type="text"
-          placeholder="Add friend by username"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          required
-        />
-        <button type="submit">Send Request</button>
+        Squad{" "}
+        <Box as="span" color="brand.cyan">
+          Roster
+        </Box>
+      </Heading>
+      <Text color="brand.muted" fontSize="sm" mb={4}>
+        Recruit friends by gamertag to sync activity and challenges.
+      </Text>
+
+      <form onSubmit={handleSend}>
+        <HStack gap={2} mb={3}>
+          <Input
+            {...squadInputProps}
+            placeholder="Enter friend's username..."
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            required
+          />
+          <Button {...goldButtonProps} type="submit" loading={isSending}>
+            RECRUIT
+          </Button>
+        </HStack>
       </form>
 
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
-      {success && <p style={{ color: "green" }}>{success}</p>}
-
-      <h3>Incoming Requests ({data.incomingRequests.length})</h3>
-      {data.incomingRequests.length === 0 ? (
-        <p>None</p>
-      ) : (
-        <ul>
-          {data.incomingRequests.map((req) => (
-            <li key={req.friendshipId}>
-              {req.user.username}{" "}
-              <button
-                type="button"
-                onClick={() => acceptRequest(req.friendshipId)}
-              >
-                Accept
-              </button>{" "}
-              <button
-                type="button"
-                onClick={() => removeFriendship(req.friendshipId)}
-              >
-                Decline
-              </button>
-            </li>
-          ))}
-        </ul>
+      {error && (
+        <Text color="#FF5C77" fontSize="sm" mb={2}>
+          {error}
+        </Text>
+      )}
+      {success && (
+        <Text color="brand.cyan" fontSize="sm" mb={2} fontWeight="500">
+          {success}
+        </Text>
       )}
 
-      <h3>Outgoing Requests ({data.outgoingRequests.length})</h3>
-      {data.outgoingRequests.length === 0 ? (
-        <p>None</p>
-      ) : (
-        <ul>
-          {data.outgoingRequests.map((req) => (
-            <li key={req.friendshipId}>
-              {req.user.username}{" "}
-              <button
-                type="button"
-                onClick={() => removeFriendship(req.friendshipId)}
-              >
-                Cancel
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <VStack align="stretch" gap={5} mt={5}>
+        <Box>
+          <HStack mb={2.5} gap={2}>
+            <Heading size="xs" letterSpacing="0.08em" color="brand.muted">
+              INCOMING INVITES
+            </Heading>
+            <CountBadge count={incomingRequests.length} />
+          </HStack>
+          {incomingRequests.length === 0 ? (
+            <Text color="brand.muted" fontSize="sm">
+              No pending invites.
+            </Text>
+          ) : (
+            <VStack align="stretch" gap={2}>
+              {incomingRequests.map((req) => (
+                <HStack key={req.friendshipId} {...listRowProps} justify="space-between">
+                  <Text fontWeight="600">{req.user.username}</Text>
+                  <HStack gap={2}>
+                    <Button
+                      {...primaryButtonProps}
+                      size="xs"
+                      onClick={() => acceptRequest(req.friendshipId)}
+                    >
+                      Accept
+                    </Button>
+                    <Button
+                      {...outlineButtonProps}
+                      size="xs"
+                      onClick={() => removeFriendship(req.friendshipId)}
+                    >
+                      Decline
+                    </Button>
+                  </HStack>
+                </HStack>
+              ))}
+            </VStack>
+          )}
+        </Box>
 
-      <h3>Your Squad ({data.friends.length})</h3>
-      {data.friends.length === 0 ? (
-        <p>No friends added yet.</p>
-      ) : (
-        <ul>
-          {data.friends.map((f) => (
-            <li key={f.friendshipId}>
-              {f.user.username}{" "}
-              <button type="button" onClick={() => setFriendToRemove(f)}>
-                Remove
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+        <Separator borderColor="rgba(148, 163, 184, 0.15)" />
 
-      {friendToRemove && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="remove-friend-title"
-          onClick={() => setFriendToRemove(null)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.5)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 1000,
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              background: "#1e1e1e",
-              color: "#fff",
-              padding: "1.5rem",
-              borderRadius: "8px",
-              maxWidth: 360,
-              width: "90%",
-              boxShadow: "0 10px 25px rgba(0, 0, 0, 0.4)",
-            }}
+        <Box>
+          <HStack mb={2.5} gap={2}>
+            <Heading size="xs" letterSpacing="0.08em" color="brand.muted">
+              SENT INVITES
+            </Heading>
+            <CountBadge count={outgoingRequests.length} />
+          </HStack>
+          {outgoingRequests.length === 0 ? (
+            <Text color="brand.muted" fontSize="sm">
+              No outgoing invites.
+            </Text>
+          ) : (
+            <VStack align="stretch" gap={2}>
+              {outgoingRequests.map((req) => (
+                <HStack key={req.friendshipId} {...listRowProps} justify="space-between">
+                  <Text fontWeight="500" color="brand.muted">
+                    {req.user.username}
+                  </Text>
+                  <Button
+                    {...outlineButtonProps}
+                    size="xs"
+                    onClick={() => removeFriendship(req.friendshipId)}
+                  >
+                    Cancel
+                  </Button>
+                </HStack>
+              ))}
+            </VStack>
+          )}
+        </Box>
+
+        <Separator borderColor="rgba(148, 163, 184, 0.15)" />
+
+        <Box>
+          <HStack mb={2.5} gap={2}>
+            <Heading size="xs" letterSpacing="0.08em" color="brand.muted">
+              ACTIVE SQUAD
+            </Heading>
+            <CountBadge count={friends.length} />
+          </HStack>
+          {friends.length === 0 ? (
+            <Text color="brand.muted" fontSize="sm">
+              Your squad is empty — send an invite above!
+            </Text>
+          ) : (
+            <VStack align="stretch" gap={2}>
+              {friends.map((f) => (
+                <HStack key={f.friendshipId} {...listRowProps} justify="space-between">
+                  <HStack gap={2.5}>
+                    <Box
+                      w="7px"
+                      h="7px"
+                      borderRadius="full"
+                      bg="brand.cyan"
+                      boxShadow="0 0 8px #039FBE"
+                    />
+                    <Text fontWeight="600">{f.user.username}</Text>
+                  </HStack>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    borderColor="rgba(255, 92, 119, 0.4)"
+                    color="#FF5C77"
+                    _hover={{
+                      bg: "rgba(255, 92, 119, 0.12)",
+                      borderColor: "#FF5C77",
+                    }}
+                    onClick={() => openRemoveModal(f)}
+                  >
+                    Remove
+                  </Button>
+                </HStack>
+              ))}
+            </VStack>
+          )}
+        </Box>
+      </VStack>
+
+      <Dialog.Root
+        open={Boolean(friendToRemove)}
+        onOpenChange={(e) => {
+          if (!e.open) closeRemoveModal();
+        }}
+      >
+        <Dialog.Backdrop bg="rgba(0, 0, 0, 0.78)" backdropFilter="blur(4px)" />
+        <Dialog.Positioner>
+          <Dialog.Content
+            bg="brand.surface"
+            color="brand.text"
+            borderWidth="1px"
+            borderColor="brand.border"
+            borderRadius="xl"
           >
-            <h3 id="remove-friend-title" style={{ marginTop: 0 }}>
-              Remove friend?
-            </h3>
-            <p>
-              Are you sure you want to remove{" "}
-              <strong>{friendToRemove.user.username}</strong> from your squad?
-            </p>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: "0.5rem",
-                marginTop: "1rem",
-              }}
-            >
-              <button type="button" onClick={() => setFriendToRemove(null)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmRemove}
-                style={{ backgroundColor: "crimson", color: "#fff" }}
+            <Dialog.Header>
+              <Dialog.Title>Drop from squad?</Dialog.Title>
+            </Dialog.Header>
+            <Dialog.Body>
+              <Text color="brand.muted">
+                Are you sure you want to remove{" "}
+                <Box as="span" color="brand.gold" fontWeight="700">
+                  {friendToRemove?.user.username}
+                </Box>{" "}
+                from your squad?
+              </Text>
+            </Dialog.Body>
+            <Dialog.Footer>
+              <Button {...outlineButtonProps} onClick={closeRemoveModal}>
+                Keep
+              </Button>
+              <Button
+                bg="#E11D48"
+                color="white"
+                fontWeight="700"
+                _hover={{ bg: "#F43F5E" }}
+                loading={isRemoving}
+                onClick={confirmRemove}
               >
                 Confirm Remove
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </section>
+              </Button>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Dialog.Root>
+    </Box>
   );
 }

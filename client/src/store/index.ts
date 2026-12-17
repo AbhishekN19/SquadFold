@@ -1,12 +1,16 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { api } from "./api";
+import { authReducer } from "../features/auth";
+import { friendsReducer } from "../features/friends";
+import { baseApi } from "./api";
 
 export const store = configureStore({
   reducer: {
-    [api.reducerPath]: api.reducer,
+    [baseApi.reducerPath]: baseApi.reducer,
+    auth: authReducer,
+    friends: friendsReducer,
   },
   middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware().concat(api.middleware),
+    getDefaultMiddleware().concat(baseApi.middleware),
 });
 
 export type RootState = ReturnType<typeof store.getState>;
