@@ -65,7 +65,12 @@ router.post("/signup", async (req, res) => {
 
   setAuthCookie(res, user.id);
   res.json({
-    user: { id: user.id, username: user.username, email: user.email },
+    user: {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      steamId: user.steamId ?? null,
+    },
   });
 });
 
@@ -88,7 +93,12 @@ router.post("/login", async (req, res) => {
   }
   setAuthCookie(res, user.id);
   res.json({
-    user: { id: user.id, username: user.username, email: user.email },
+    user: {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      steamId: user.steamId ?? null,
+    },
   });
 });
 
@@ -105,7 +115,12 @@ router.get("/me", requireAuth, async (req: AuthRequest, res) => {
   }
 
   res.json({
-    user: { id: user.id, username: user.username, email: user.email },
+    user: {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      steamId: user.steamId ?? null,
+    },
   });
 });
 

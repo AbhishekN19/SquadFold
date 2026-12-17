@@ -20,6 +20,7 @@ import {
   squadCardProps,
   squadInputProps,
 } from "./theme";
+import SteamCard from "./components/SteamCard";
 
 function BrandHeader() {
   return (
@@ -145,7 +146,12 @@ export default function App() {
         <Container maxW="lg" py={10} position="relative" zIndex={1}>
           <Box {...squadCardProps} mb={6}>
             <TopAccentBar />
-            <HStack justify="space-between" align="start" flexWrap="wrap" gap={4}>
+            <HStack
+              justify="space-between"
+              align="start"
+              flexWrap="wrap"
+              gap={4}
+            >
               <Box>
                 <BrandHeader />
                 <HStack mt={2} gap={2} flexWrap="wrap">
@@ -176,7 +182,7 @@ export default function App() {
               </Button>
             </HStack>
           </Box>
-
+          <SteamCard />
           <FriendsPanel />
         </Container>
       </Box>
