@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import authRouter from "./routes/auth.js";
 import friendsRouter from "./routes/friends.js";
 import steamRouter from "./routes/steam.js";
+import { startDailySteamSyncJob } from "./services/steamSync.js";
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
@@ -23,3 +24,4 @@ await mongoose.connect(uri);
 console.log("MongoDB connected");
 
 app.listen(4000, () => console.log("API on http://localhost:4000"));
+startDailySteamSyncJob();

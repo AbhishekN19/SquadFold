@@ -21,6 +21,7 @@ import {
   squadInputProps,
 } from "./theme";
 import SteamCard from "./components/SteamCard";
+import SquadActivity from "./components/SquadActivity";
 
 function BrandHeader() {
   return (
@@ -183,6 +184,7 @@ export default function App() {
             </HStack>
           </Box>
           <SteamCard />
+          <SquadActivity />
           <FriendsPanel />
         </Container>
       </Box>
