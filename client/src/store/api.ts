@@ -6,6 +6,6 @@ export const baseApi = createApi({
     baseUrl: "/api",
     credentials: "include",
   }),
-  tagTypes: ["Auth", "Friends"],
+  tagTypes: ["Auth", "Friends", "SteamActivity"],
   endpoints: () => ({}),
 });
