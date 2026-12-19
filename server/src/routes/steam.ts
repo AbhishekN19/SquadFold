@@ -194,4 +194,129 @@ router.get("/activity", requireAuth, async (req: AuthRequest, res) => {
   res.json({ squad });
 });
 
+interface SteamAchievementItem {
+  apiname: string;
+  achieved: number;
+  unlocktime: number;
+  name?: string;
+  description?: string;
+}
+
+interface SteamAchievementsApiResponse {
+  playerstats?: {
+    success?: boolean;
+    gameName?: string;
+    achievements?: SteamAchievementItem[];
+  };
+}
+
+router.get(
+  "/achievements/:appId",
+  requireAuth,
+  async (req: AuthRequest, res) => {
+    const appId = Number(req.params.appId);
+    if (!Number.isInteger(appId) || appId <= 0) {
+      res.status(400).json({ error: "Invalid appId" });
+      return;
+    }
+
+    const apiKey = process.env.STEAM_API_KEY;
+    if (!apiKey) {
+      res.status(500).json({ error: "STEAM_API_KEY is missing" });
+      return;
+    }
+
+    const friendships = await Friendship.find({
+      status: "accepted",
+      $or: [{ requester: req.userId }, { recipient: req.userId }],
+    });
+
+    const friendIds = friendships.map((f) =>
+      String(f.requester) === req.userId
+        ? String(f.recipient)
+        : String(f.requester),
+    );
+    const squadIds = [req.userId!, ...friendIds];
+
+    const users = await User.find({
+      _id: { $in: squadIds },
+      steamId: { $exists: true, $ne: null },
+    }).select("username steamId");
+
+    const results = await Promise.all(
+      users.map(async (u) => {
+        try {
+          const url = new URL(
+            "https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v0001/",
+          );
+          url.searchParams.set("appid", String(appId));
+          url.searchParams.set("key", apiKey);
+          url.searchParams.set("steamid", u.steamId!);
+          url.searchParams.set("l", "english");
+
+          const apiRes = await fetch(url);
+          if (!apiRes.ok) {
+            return {
+              userId: u.id,
+              username: u.username,
+              available: false,
+              unlockedCount: 0,
+              totalCount: 0,
+              percent: 0,
+              recentUnlocked: [],
+            };
+          }
+
+          const data = (await apiRes.json()) as SteamAchievementsApiResponse;
+          const list = data.playerstats?.achievements;
+          if (!data.playerstats?.success || !list || list.length === 0) {
+            return {
+              userId: u.id,
+              username: u.username,
+              available: false,
+              unlockedCount: 0,
+              totalCount: 0,
+              percent: 0,
+              recentUnlocked: [],
+            };
+          }
+
+          const unlocked = list.filter((a) => a.achieved === 1);
+          const recentUnlocked = [...unlocked]
+            .sort((a, b) => b.unlocktime - a.unlocktime)
+            .slice(0, 4)
+            .map((a) => ({
+              apiName: a.apiname,
+              name: a.name || a.apiname,
+              description: a.description || "",
+              unlockTime: a.unlocktime,
+            }));
+
+          return {
+            userId: u.id,
+            username: u.username,
+            available: true,
+            unlockedCount: unlocked.length,
+            totalCount: list.length,
+            percent: Math.round((unlocked.length / list.length) * 100),
+            recentUnlocked,
+          };
+        } catch {
+          return {
+            userId: u.id,
+            username: u.username,
+            available: false,
+            unlockedCount: 0,
+            totalCount: 0,
+            percent: 0,
+            recentUnlocked: [],
+          };
+        }
+      }),
+    );
+
+    results.sort((a, b) => b.unlockedCount - a.unlockedCount);
+    res.json({ appId, squad: results });
+  },
+);
 export default router;

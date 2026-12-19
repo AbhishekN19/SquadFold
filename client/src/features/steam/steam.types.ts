@@ -21,3 +21,25 @@ export interface SquadMemberActivity {
 export interface SteamActivityResponse {
   squad: SquadMemberActivity[];
 }
+
+export interface AchievementUnlock {
+  apiName: string;
+  name: string;
+  description: string;
+  unlockTime: number;
+}
+
+export interface SquadAchievementEntry {
+  userId: string;
+  username: string;
+  available: boolean;
+  unlockedCount: number;
+  totalCount: number;
+  percent: number;
+  recentUnlocked: AchievementUnlock[];
+}
+
+export interface GameAchievementsResponse {
+  appId: number;
+  squad: SquadAchievementEntry[];
+}
