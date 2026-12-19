@@ -4,6 +4,8 @@ import {
   Button,
   Center,
   Container,
+  Grid,
+  GridItem,
   Heading,
   HStack,
   Input,
@@ -144,12 +146,18 @@ export default function App() {
     return (
       <Box minH="100vh" bg="brand.void" position="relative">
         <AmbientBackdrop />
-        <Container maxW="lg" py={10} position="relative" zIndex={1}>
+        <Container
+          maxW="7xl"
+          px={{ base: 4, md: 8 }}
+          py={{ base: 6, md: 8 }}
+          position="relative"
+          zIndex={1}
+        >
           <Box {...squadCardProps} mb={6}>
             <TopAccentBar />
             <HStack
               justify="space-between"
-              align="start"
+              align="center"
               flexWrap="wrap"
               gap={4}
             >
@@ -183,9 +191,20 @@ export default function App() {
               </Button>
             </HStack>
           </Box>
-          <SteamCard />
-          <SquadActivity />
-          <FriendsPanel />
+
+          <Grid
+            templateColumns={{ base: "1fr", lg: "2fr 1fr" }}
+            gap={6}
+            alignItems="start"
+          >
+            <GridItem minW={0}>
+              <SquadActivity />
+            </GridItem>
+            <GridItem minW={0}>
+              <SteamCard />
+              <FriendsPanel />
+            </GridItem>
+          </Grid>
         </Container>
       </Box>
     );

@@ -1,5 +1,8 @@
 import { baseApi } from "../../store/api";
-import type { SteamActivityResponse } from "./steam.types";
+import type {
+  GameAchievementsResponse,
+  SteamActivityResponse,
+} from "./steam.types";
 
 export const steamApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -15,6 +18,9 @@ export const steamApi = baseApi.injectEndpoints({
       query: () => ({ url: "/steam/unlink", method: "DELETE" }),
       invalidatesTags: ["Auth", "SteamActivity"],
     }),
+    getGameAchievements: builder.query<GameAchievementsResponse, number>({
+      query: (appId) => `/steam/achievements/${appId}`,
+    }),
   }),
 });
 
@@ -22,4 +28,5 @@ export const {
   useGetSteamActivityQuery,
   useSyncSteamMutation,
   useUnlinkSteamMutation,
+  useGetGameAchievementsQuery,
 } = steamApi;
