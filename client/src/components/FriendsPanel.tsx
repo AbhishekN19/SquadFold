@@ -2,7 +2,6 @@ import {
   Badge,
   Box,
   Button,
-  Dialog,
   Heading,
   HStack,
   Input,
@@ -21,6 +20,7 @@ import {
   squadCardProps,
   squadInputProps,
 } from "../theme";
+import SquadModal from "./SquadModal";
 
 function CountBadge({ count }: { count: number }) {
   return (
@@ -231,51 +231,36 @@ export default function FriendsPanel() {
         </Box>
       </VStack>
 
-      <Dialog.Root
+      <SquadModal
         open={Boolean(friendToRemove)}
-        onOpenChange={(e) => {
-          if (!e.open) closeRemoveModal();
-        }}
+        onClose={closeRemoveModal}
+        title="Drop from squad?"
+        footer={
+          <>
+            <Button {...outlineButtonProps} onClick={closeRemoveModal}>
+              Keep
+            </Button>
+            <Button
+              bg="#E11D48"
+              color="white"
+              fontWeight="700"
+              _hover={{ bg: "#F43F5E" }}
+              loading={isRemoving}
+              onClick={confirmRemove}
+            >
+              Confirm Remove
+            </Button>
+          </>
+        }
       >
-        <Dialog.Backdrop bg="rgba(0, 0, 0, 0.78)" backdropFilter="blur(4px)" />
-        <Dialog.Positioner>
-          <Dialog.Content
-            bg="brand.surface"
-            color="brand.text"
-            borderWidth="1px"
-            borderColor="brand.border"
-            borderRadius="xl"
-          >
-            <Dialog.Header>
-              <Dialog.Title>Drop from squad?</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body>
-              <Text color="brand.muted">
-                Are you sure you want to remove{" "}
-                <Box as="span" color="brand.gold" fontWeight="700">
-                  {friendToRemove?.user.username}
-                </Box>{" "}
-                from your squad?
-              </Text>
-            </Dialog.Body>
-            <Dialog.Footer>
-              <Button {...outlineButtonProps} onClick={closeRemoveModal}>
-                Keep
-              </Button>
-              <Button
-                bg="#E11D48"
-                color="white"
-                fontWeight="700"
-                _hover={{ bg: "#F43F5E" }}
-                loading={isRemoving}
-                onClick={confirmRemove}
-              >
-                Confirm Remove
-              </Button>
-            </Dialog.Footer>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Dialog.Root>
+        <Text color="brand.muted">
+          Are you sure you want to remove{" "}
+          <Box as="span" color="brand.gold" fontWeight="700">
+            {friendToRemove?.user.username}
+          </Box>{" "}
+          from your squad?
+        </Text>
+      </SquadModal>
     </Box>
   );
 }

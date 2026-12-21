@@ -12,15 +12,15 @@ export const friendsApi = baseApi.injectEndpoints({
       { username: string }
     >({
       query: (body) => ({ url: "/friends/request", method: "POST", body }),
-      invalidatesTags: ["Friends"],
+      invalidatesTags: ["Friends", "Challenge"],
     }),
     acceptFriendRequest: builder.mutation<{ ok: boolean }, string>({
       query: (id) => ({ url: `/friends/accept/${id}`, method: "POST" }),
-      invalidatesTags: ["Friends"],
+      invalidatesTags: ["Friends", "Challenge"],
     }),
     removeFriendship: builder.mutation<{ ok: boolean }, string>({
       query: (id) => ({ url: `/friends/${id}`, method: "DELETE" }),
-      invalidatesTags: ["Friends"],
+      invalidatesTags: ["Friends", "Challenge"],
     }),
   }),
 });
