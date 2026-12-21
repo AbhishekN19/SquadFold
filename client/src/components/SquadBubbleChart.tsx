@@ -1,10 +1,8 @@
 import {
   Box,
   Button,
-  Dialog,
   HStack,
   Image,
-  Portal,
   Separator,
   Spinner,
   Text,
@@ -17,6 +15,7 @@ import {
   type SquadMemberActivity,
 } from "../features/steam";
 import { goldButtonProps, outlineButtonProps } from "../theme";
+import SquadModal from "./SquadModal";
 
 interface BubbleItem {
   id: string;
@@ -270,218 +269,188 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
         </HStack>
       )}
 
-      <Dialog.Root
+      <SquadModal
         open={Boolean(selected)}
-        placement="center"
-        onOpenChange={(e) => {
-          if (!e.open) setSelectedId(null);
-        }}
-      >
-        <Portal>
-          <Dialog.Backdrop
-            bg="rgba(0, 0, 0, 0.82)"
-            backdropFilter="blur(6px)"
-            zIndex={1400}
-          />
-          <Dialog.Positioner p={4} zIndex={1500}>
-            <Dialog.Content
-              bg="brand.surface"
-              color="brand.text"
-              borderWidth="1px"
-              borderColor="brand.cyan"
-              borderRadius="xl"
-              overflow="hidden"
+        onClose={() => setSelectedId(null)}
+        title={selected?.gameName}
+        maxW={{ base: "95vw", md: "540px" }}
+        borderColor="brand.cyan"
+        headerMedia={
+          selected ? (
+            <Image
+              src={getSteamImageUrl(selected.appId)}
+              alt={selected.gameName}
               w="100%"
-              maxW={{ base: "95vw", md: "540px" }}
-              maxH="90vh"
-              display="flex"
-              flexDirection="column"
-              boxShadow="0 20px 60px rgba(0, 0, 0, 0.9), 0 0 30px rgba(3, 159, 190, 0.25)"
+              maxH={{ base: "150px", sm: "200px" }}
+              objectFit="cover"
+              flexShrink={0}
+            />
+          ) : null
+        }
+        footer={
+          selected ? (
+            <>
+              <Button
+                {...outlineButtonProps}
+                onClick={() => setSelectedId(null)}
+              >
+                Close
+              </Button>
+              <Button {...goldButtonProps} asChild>
+                <a
+                  href={getSteamStoreUrl(selected.appId)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  OPEN ON STEAM ↗
+                </a>
+              </Button>
+            </>
+          ) : null
+        }
+      >
+        {selected && (
+          <>
+            <Text color="brand.muted" fontSize="sm" mb={4}>
+              Played by{" "}
+              <Box as="span" color="brand.gold" fontWeight="700">
+                {selected.username}
+              </Box>
+              {" · "}
+              <Box as="span" color="brand.cyan" fontWeight="700">
+                {(selected.minutes / 60).toFixed(1)} hrs
+              </Box>{" "}
+              ({metric === "weekly" ? "this week" : "all-time"})
+            </Text>
+
+            <Separator borderColor="rgba(148, 163, 184, 0.16)" mb={4} />
+
+            <Text
+              fontSize="xs"
+              fontWeight="700"
+              letterSpacing="0.08em"
+              color="brand.muted"
+              mb={3}
             >
-              {selected && (
-                <>
-                  <Image
-                    src={getSteamImageUrl(selected.appId)}
-                    alt={selected.gameName}
-                    w="100%"
-                    maxH={{ base: "150px", sm: "200px" }}
-                    objectFit="cover"
-                    flexShrink={0}
-                  />
-                  <Dialog.Header pb={1}>
-                    <Dialog.Title fontSize={{ base: "lg", sm: "xl" }}>
-                      {selected.gameName}
-                    </Dialog.Title>
-                  </Dialog.Header>
+              SQUAD ACHIEVEMENTS COMPARISON
+            </Text>
 
-                  <Dialog.Body overflowY="auto">
-                    <Text color="brand.muted" fontSize="sm" mb={4}>
-                      Played by{" "}
-                      <Box as="span" color="brand.gold" fontWeight="700">
-                        {selected.username}
-                      </Box>
-                      {" · "}
-                      <Box as="span" color="brand.cyan" fontWeight="700">
-                        {(selected.minutes / 60).toFixed(1)} hrs
-                      </Box>{" "}
-                      ({metric === "weekly" ? "this week" : "all-time"})
-                    </Text>
-
-                    <Separator
-                      borderColor="rgba(148, 163, 184, 0.16)"
-                      mb={4}
-                    />
-
-                    <Text
-                      fontSize="xs"
-                      fontWeight="700"
-                      letterSpacing="0.08em"
-                      color="brand.muted"
-                      mb={3}
-                    >
-                      SQUAD ACHIEVEMENTS COMPARISON
-                    </Text>
-
-                    {isLoadingAchievements ? (
-                      <HStack gap={2} py={2}>
-                        <Spinner size="sm" color="brand.cyan" />
-                        <Text fontSize="sm" color="brand.muted">
-                          Loading squad achievements...
-                        </Text>
-                      </HStack>
-                    ) : isAchievementsError ? (
-                      <Text fontSize="sm" color="#FF5C77">
-                        Could not load achievements right now.
+            {isLoadingAchievements ? (
+              <HStack gap={2} py={2}>
+                <Spinner size="sm" color="brand.cyan" />
+                <Text fontSize="sm" color="brand.muted">
+                  Loading squad achievements...
+                </Text>
+              </HStack>
+            ) : isAchievementsError ? (
+              <Text fontSize="sm" color="#FF5C77">
+                Could not load achievements right now.
+              </Text>
+            ) : achievementsData ? (
+              <VStack align="stretch" gap={3}>
+                {achievementsData.squad.map((entry) => (
+                  <Box
+                    key={entry.userId}
+                    p={3}
+                    bg="brand.void"
+                    borderRadius="lg"
+                    borderWidth="1px"
+                    borderColor={
+                      entry.userId === selected.userId
+                        ? "brand.cyan"
+                        : "rgba(148, 163, 184, 0.15)"
+                    }
+                  >
+                    <HStack justify="space-between" mb={1.5}>
+                      <Text
+                        fontSize="sm"
+                        fontWeight="700"
+                        color={
+                          entry.userId === selected.userId
+                            ? "brand.gold"
+                            : "brand.text"
+                        }
+                      >
+                        {entry.username}
                       </Text>
-                    ) : achievementsData ? (
-                      <VStack align="stretch" gap={3}>
-                        {achievementsData.squad.map((entry) => (
-                          <Box
-                            key={entry.userId}
-                            p={3}
-                            bg="brand.void"
-                            borderRadius="lg"
-                            borderWidth="1px"
-                            borderColor={
-                              entry.userId === selected.userId
-                                ? "brand.cyan"
-                                : "rgba(148, 163, 184, 0.15)"
-                            }
-                          >
-                            <HStack justify="space-between" mb={1.5}>
-                              <Text
-                                fontSize="sm"
-                                fontWeight="700"
-                                color={
-                                  entry.userId === selected.userId
-                                    ? "brand.gold"
-                                    : "brand.text"
-                                }
-                              >
-                                {entry.username}
-                              </Text>
-                              <Text
-                                fontSize="xs"
-                                fontWeight="600"
-                                color={
-                                  entry.available ? "brand.cyan" : "brand.muted"
-                                }
-                              >
-                                {entry.available
-                                  ? `${entry.unlockedCount} / ${entry.totalCount} (${entry.percent}%)`
-                                  : "Private or N/A"}
-                              </Text>
-                            </HStack>
+                      <Text
+                        fontSize="xs"
+                        fontWeight="600"
+                        color={entry.available ? "brand.cyan" : "brand.muted"}
+                      >
+                        {entry.available
+                          ? `${entry.unlockedCount} / ${entry.totalCount} (${entry.percent}%)`
+                          : "Private or N/A"}
+                      </Text>
+                    </HStack>
 
-                            {entry.available && (
-                              <Box
-                                w="100%"
-                                h="6px"
-                                bg="rgba(148, 163, 184, 0.15)"
-                                borderRadius="full"
-                                overflow="hidden"
-                              >
-                                <Box
-                                  h="100%"
-                                  w={`${entry.percent}%`}
-                                  bgGradient="to-r"
-                                  gradientFrom="brand.cyan"
-                                  gradientTo="brand.gold"
-                                  borderRadius="full"
-                                  transition="width 0.4s ease"
-                                />
-                              </Box>
+                    {entry.available && (
+                      <Box
+                        w="100%"
+                        h="6px"
+                        bg="rgba(148, 163, 184, 0.15)"
+                        borderRadius="full"
+                        overflow="hidden"
+                      >
+                        <Box
+                          h="100%"
+                          w={`${entry.percent}%`}
+                          bgGradient="to-r"
+                          gradientFrom="brand.cyan"
+                          gradientTo="brand.gold"
+                          borderRadius="full"
+                          transition="width 0.4s ease"
+                        />
+                      </Box>
+                    )}
+                  </Box>
+                ))}
+
+                {selectedPlayerEntry?.available &&
+                  selectedPlayerEntry.recentUnlocked.length > 0 && (
+                    <Box mt={2}>
+                      <Text
+                        fontSize="xs"
+                        fontWeight="700"
+                        letterSpacing="0.08em"
+                        color="brand.muted"
+                        mb={2}
+                      >
+                        RECENT UNLOCKS ({selected.username})
+                      </Text>
+                      <VStack align="stretch" gap={1.5}>
+                        {selectedPlayerEntry.recentUnlocked.map((a) => (
+                          <Box
+                            key={a.apiName}
+                            px={3}
+                            py={2}
+                            bg="brand.void"
+                            borderRadius="md"
+                            borderWidth="1px"
+                            borderColor="rgba(244, 175, 27, 0.25)"
+                          >
+                            <Text
+                              fontSize="xs"
+                              fontWeight="700"
+                              color="brand.gold"
+                            >
+                              {a.name}
+                            </Text>
+                            {a.description && (
+                              <Text fontSize="xs" color="brand.muted">
+                                {a.description}
+                              </Text>
                             )}
                           </Box>
                         ))}
-
-                        {selectedPlayerEntry?.available &&
-                          selectedPlayerEntry.recentUnlocked.length > 0 && (
-                            <Box mt={2}>
-                              <Text
-                                fontSize="xs"
-                                fontWeight="700"
-                                letterSpacing="0.08em"
-                                color="brand.muted"
-                                mb={2}
-                              >
-                                RECENT UNLOCKS ({selected.username})
-                              </Text>
-                              <VStack align="stretch" gap={1.5}>
-                                {selectedPlayerEntry.recentUnlocked.map((a) => (
-                                  <Box
-                                    key={a.apiName}
-                                    px={3}
-                                    py={2}
-                                    bg="brand.void"
-                                    borderRadius="md"
-                                    borderWidth="1px"
-                                    borderColor="rgba(244, 175, 27, 0.25)"
-                                  >
-                                    <Text
-                                      fontSize="xs"
-                                      fontWeight="700"
-                                      color="brand.gold"
-                                    >
-                                      {a.name}
-                                    </Text>
-                                    {a.description && (
-                                      <Text fontSize="xs" color="brand.muted">
-                                        {a.description}
-                                      </Text>
-                                    )}
-                                  </Box>
-                                ))}
-                              </VStack>
-                            </Box>
-                          )}
                       </VStack>
-                    ) : null}
-                  </Dialog.Body>
-
-                  <Dialog.Footer gap={2} flexWrap="wrap">
-                    <Button
-                      {...outlineButtonProps}
-                      onClick={() => setSelectedId(null)}
-                    >
-                      Close
-                    </Button>
-                    <Button {...goldButtonProps} asChild>
-                      <a
-                        href={getSteamStoreUrl(selected.appId)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        OPEN ON STEAM ↗
-                      </a>
-                    </Button>
-                  </Dialog.Footer>
-                </>
-              )}
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
+                    </Box>
+                  )}
+              </VStack>
+            ) : null}
+          </>
+        )}
+      </SquadModal>
     </VStack>
   );
 }
