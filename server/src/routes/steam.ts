@@ -3,6 +3,11 @@ import { AuthRequest, requireAuth } from "../middleware/auth";
 import { User } from "../models/User";
 import { Friendship } from "../models/Friendship.js";
 import { PlaytimeSnapshot } from "../models/PlaytimeSnapshot.js";
+import {
+  fetchSteamFriendIds,
+  fetchSteamPlayerSummaries,
+  sortSteamFriendsByPriority,
+} from "../services/steamFriends.js";
 import { syncUserSteamPlaytime } from "../services/steamSync.js";
 
 const router = Router();
@@ -72,12 +77,25 @@ router.get("/callback", requireAuth, async (req: AuthRequest, res) => {
     return;
   }
 
-  await User.findByIdAndUpdate(req.userId, { steamId });
+  let steamAvatar: string | undefined;
+  try {
+    const [summary] = await fetchSteamPlayerSummaries([steamId]);
+    steamAvatar = summary?.avatarfull ?? summary?.avatarmedium;
+  } catch {
+    // Non-fatal if avatar fetch fails
+  }
+
+  await User.findByIdAndUpdate(req.userId, {
+    steamId,
+    ...(steamAvatar ? { steamAvatar } : {}),
+  });
   res.redirect(`${clientUrl}/?steam=linked`);
 });
 
 router.delete("/unlink", requireAuth, async (req: AuthRequest, res) => {
-  await User.findByIdAndUpdate(req.userId, { $unset: { steamId: 1 } });
+  await User.findByIdAndUpdate(req.userId, {
+    $unset: { steamId: 1, steamAvatar: 1 },
+  });
   res.json({ ok: true });
 });
 
@@ -319,4 +337,69 @@ router.get(
     res.json({ appId, squad: results });
   },
 );
+
+router.get("/friends", requireAuth, async (req: AuthRequest, res) => {
+  const user = await User.findById(req.userId).select("steamId").lean();
+  if (!user?.steamId) {
+    res.status(400).json({ error: "Link your Steam account first" });
+    return;
+  }
+
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(20, Math.max(1, Number(req.query.limit) || 8));
+
+  const { ids, privateList } = await fetchSteamFriendIds(user.steamId);
+  if (privateList) {
+    res.json({
+      friends: [],
+      page: 1,
+      limit,
+      total: 0,
+      totalPages: 1,
+      privacyRestricted: true,
+    });
+    return;
+  }
+
+  const [summaries, squadUsers] = await Promise.all([
+    fetchSteamPlayerSummaries(ids),
+    User.find({ steamId: { $in: ids } })
+      .select("username steamId")
+      .lean(),
+  ]);
+
+  const squadBySteamId = new Map<string, string>();
+  for (const su of squadUsers) {
+    if (su.steamId) squadBySteamId.set(su.steamId, su.username);
+  }
+
+  const enriched = summaries.map((s) => {
+    const squadFoldUsername = squadBySteamId.get(s.steamid) ?? null;
+    return {
+      steamId: s.steamid,
+      personaName: s.personaname,
+      avatar: s.avatarmedium,
+      onlineState: s.personastate,
+      gameExtraInfo: s.gameextrainfo ?? null,
+      inSquadFold: Boolean(squadFoldUsername),
+      squadFoldUsername,
+    };
+  });
+
+  const sorted = sortSteamFriendsByPriority(enriched);
+  const total = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * limit;
+
+  res.json({
+    friends: sorted.slice(start, start + limit),
+    page: safePage,
+    limit,
+    total,
+    totalPages,
+    privacyRestricted: false,
+  });
+});
+
 export default router;

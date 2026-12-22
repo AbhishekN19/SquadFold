@@ -20,6 +20,7 @@ import {
   primaryButtonProps,
   squadCardProps,
 } from "../theme";
+import SquadQuizPanel from "./SquadQuizPanel";
 
 function LeaderboardTable({
   title,
@@ -126,7 +127,15 @@ function LeaderboardTable({
   );
 }
 
-export default function DailyPuzzlePanel() {
+export interface DailyPuzzlePanelProps {
+  quizMode?: "global" | "squad";
+  onChangeQuizMode?: (mode: "global" | "squad") => void;
+}
+
+export default function DailyPuzzlePanel({
+  quizMode: controlledMode,
+  onChangeQuizMode,
+}: DailyPuzzlePanelProps) {
   const { challenge, isLoading, isError, isSubmitting, error, submitAnswers } =
     useChallenge();
   const { sendRequest } = useFriends();
@@ -134,6 +143,9 @@ export default function DailyPuzzlePanel() {
   const [selected, setSelected] = useState<(number | null)[]>([]);
   const [started, setStarted] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [localMode, setLocalMode] = useState<"global" | "squad">("global");
+  const quizMode = controlledMode ?? localMode;
+  const setQuizMode = onChangeQuizMode ?? setLocalMode;
   const startedAtRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -182,206 +194,230 @@ export default function DailyPuzzlePanel() {
   const sub = challenge.submission;
 
   return (
-    <Grid
-      templateColumns={{ base: "1fr", lg: "1.15fr 1fr" }}
-      gap={6}
-      alignItems="start"
-    >
-      <GridItem minW={0}>
-        <Box {...squadCardProps}>
-          <HStack justify="space-between" flexWrap="wrap" gap={2} mb={4}>
-            <Box>
-              <Heading
-                size="md"
-                letterSpacing="0.04em"
-                textTransform="uppercase"
-              >
-                {challenge.title}
-              </Heading>
-              <Text fontSize="xs" color="brand.muted">
-                {challenge.date} (UTC)
-              </Text>
-            </Box>
+    <VStack align="stretch" gap={5}>
+      <HStack gap={2} flexWrap="wrap">
+        <Button
+          {...(quizMode === "global" ? primaryButtonProps : outlineButtonProps)}
+          size="xs"
+          onClick={() => setQuizMode("global")}
+        >
+          GLOBAL SPRINT
+        </Button>
+        <Button
+          {...(quizMode === "squad" ? goldButtonProps : outlineButtonProps)}
+          size="xs"
+          onClick={() => setQuizMode("squad")}
+        >
+          KNOW YOUR SQUAD
+        </Button>
+      </HStack>
 
-            <HStack gap={2}>
-              {!sub && started && (
-                <Badge
-                  bg="rgba(3, 159, 190, 0.16)"
-                  color="brand.cyan"
-                  borderWidth="1px"
-                  borderColor="brand.cyan"
-                  borderRadius="full"
-                  px={3}
-                  py={1}
-                  fontSize="xs"
-                  fontWeight="700"
-                >
-                  ⏱ {elapsedSec}s
-                </Badge>
-              )}
-              <Badge
-                bg="rgba(244, 175, 27, 0.16)"
-                color="brand.gold"
-                borderWidth="1px"
-                borderColor="brand.gold"
-                borderRadius="full"
-                px={3}
-                py={1}
-                fontSize="xs"
-                fontWeight="700"
-              >
-                🔥 {challenge.streak} DAY STREAK
-              </Badge>
-            </HStack>
-          </HStack>
+      {quizMode === "squad" ? (
+        <SquadQuizPanel />
+      ) : (
+        <Grid
+          templateColumns={{ base: "1fr", lg: "1.15fr 1fr" }}
+          gap={6}
+          alignItems="start"
+        >
+          <GridItem minW={0}>
+            <Box {...squadCardProps}>
+              <HStack justify="space-between" flexWrap="wrap" gap={2} mb={4}>
+                <Box>
+                  <Heading
+                    size="md"
+                    letterSpacing="0.04em"
+                    textTransform="uppercase"
+                  >
+                    {challenge.title}
+                  </Heading>
+                  <Text fontSize="xs" color="brand.muted">
+                    {challenge.date} (UTC)
+                  </Text>
+                </Box>
 
-          {!sub && !started ? (
-            <Box
-              p={6}
-              bg="brand.void"
-              borderRadius="lg"
-              borderWidth="1px"
-              borderColor="rgba(3, 159, 190, 0.25)"
-              textAlign="center"
-            >
-              <Heading size="sm" mb={2} color="brand.text">
-                READY FOR TODAY&apos;S SPRINT?
-              </Heading>
-              <Text color="brand.muted" fontSize="sm" mb={5}>
-                {challenge.questions.length} gaming trivia questions. Your timer
-                starts the moment you click Start — speed and accuracy both
-                count toward your score!
-              </Text>
-              <Button {...goldButtonProps} size="md" onClick={handleStart}>
-                START CHALLENGE
-              </Button>
-            </Box>
-          ) : (
-            <>
-              {sub && (
-            <Box
-              p={4}
-              mb={5}
-              bg="brand.void"
-              borderRadius="lg"
-              borderWidth="1px"
-              borderColor="brand.cyan"
-            >
-              <HStack justify="space-between" flexWrap="wrap" gap={2}>
-                <Text fontWeight="700" color="brand.gold" fontSize="lg">
-                  {sub.score} PTS
-                </Text>
-                <Text fontSize="sm" color="brand.text" fontWeight="600">
-                  {sub.correctCount} / {sub.totalQuestions} Correct ·{" "}
-                  {(sub.durationMs / 1000).toFixed(1)}s
-                </Text>
+                <HStack gap={2}>
+                  {!sub && started && (
+                    <Badge
+                      bg="rgba(3, 159, 190, 0.16)"
+                      color="brand.cyan"
+                      borderWidth="1px"
+                      borderColor="brand.cyan"
+                      borderRadius="full"
+                      px={3}
+                      py={1}
+                      fontSize="xs"
+                      fontWeight="700"
+                    >
+                      ⏱ {elapsedSec}s
+                    </Badge>
+                  )}
+                  <Badge
+                    bg="rgba(244, 175, 27, 0.16)"
+                    color="brand.gold"
+                    borderWidth="1px"
+                    borderColor="brand.gold"
+                    borderRadius="full"
+                    px={3}
+                    py={1}
+                    fontSize="xs"
+                    fontWeight="700"
+                  >
+                    🔥 {challenge.streak} DAY STREAK
+                  </Badge>
+                </HStack>
               </HStack>
-            </Box>
-          )}
 
-          <VStack align="stretch" gap={5}>
-            {challenge.questions.map((q, qIdx) => {
-              const userPick = sub ? sub.answers[qIdx] : answers[qIdx];
-              return (
+              {!sub && !started ? (
                 <Box
-                  key={qIdx}
-                  p={4}
+                  p={6}
                   bg="brand.void"
                   borderRadius="lg"
                   borderWidth="1px"
-                  borderColor="rgba(148, 163, 184, 0.16)"
+                  borderColor="rgba(3, 159, 190, 0.25)"
+                  textAlign="center"
                 >
-                  <Text fontWeight="600" fontSize="sm" mb={3}>
-                    <Box as="span" color="brand.cyan" mr={2}>
-                      Q{qIdx + 1}.
-                    </Box>
-                    {q.prompt}
+                  <Heading size="sm" mb={2} color="brand.text">
+                    READY FOR TODAY&apos;S SPRINT?
+                  </Heading>
+                  <Text color="brand.muted" fontSize="sm" mb={5}>
+                    {challenge.questions.length} gaming trivia questions. Your
+                    timer starts the moment you click Start — speed and accuracy
+                    both count toward your score!
                   </Text>
+                  <Button {...goldButtonProps} size="md" onClick={handleStart}>
+                    START CHALLENGE
+                  </Button>
+                </Box>
+              ) : (
+                <>
+                  {sub && (
+                    <Box
+                      p={4}
+                      mb={5}
+                      bg="brand.void"
+                      borderRadius="lg"
+                      borderWidth="1px"
+                      borderColor="brand.cyan"
+                    >
+                      <HStack justify="space-between" flexWrap="wrap" gap={2}>
+                        <Text fontWeight="700" color="brand.gold" fontSize="lg">
+                          {sub.score} PTS
+                        </Text>
+                        <Text fontSize="sm" color="brand.text" fontWeight="600">
+                          {sub.correctCount} / {sub.totalQuestions} Correct ·{" "}
+                          {(sub.durationMs / 1000).toFixed(1)}s
+                        </Text>
+                      </HStack>
+                    </Box>
+                  )}
 
-                  <VStack align="stretch" gap={2}>
-                    {q.options.map((opt, optIdx) => {
-                      const isSelected = userPick === optIdx;
-                      const isCorrect = sub && q.correctIndex === optIdx;
-                      const isWrongPick =
-                        sub && isSelected && q.correctIndex !== optIdx;
-
-                      const btnProps = sub
-                        ? isCorrect
-                          ? primaryButtonProps
-                          : isWrongPick
-                            ? {
-                                bg: "#E11D48",
-                                color: "white",
-                                borderRadius: "lg",
-                              }
-                            : outlineButtonProps
-                        : isSelected
-                          ? primaryButtonProps
-                          : outlineButtonProps;
-
+                  <VStack align="stretch" gap={5}>
+                    {challenge.questions.map((q, qIdx) => {
+                      const userPick = sub ? sub.answers[qIdx] : answers[qIdx];
                       return (
-                        <Button
-                          key={optIdx}
-                          {...btnProps}
-                          size="sm"
-                          justifyContent="flex-start"
-                          whiteSpace="normal"
-                          h="auto"
-                          py={2.5}
-                          px={3}
-                          textAlign="left"
-                          disabled={Boolean(sub)}
-                          onClick={() => pickOption(qIdx, optIdx)}
+                        <Box
+                          key={qIdx}
+                          p={4}
+                          bg="brand.void"
+                          borderRadius="lg"
+                          borderWidth="1px"
+                          borderColor="rgba(148, 163, 184, 0.16)"
                         >
-                          {opt}
-                        </Button>
+                          <Text fontWeight="600" fontSize="sm" mb={3}>
+                            <Box as="span" color="brand.cyan" mr={2}>
+                              Q{qIdx + 1}.
+                            </Box>
+                            {q.prompt}
+                          </Text>
+
+                          <VStack align="stretch" gap={2}>
+                            {q.options.map((opt, optIdx) => {
+                              const isSelected = userPick === optIdx;
+                              const isCorrect =
+                                sub && q.correctIndex === optIdx;
+                              const isWrongPick =
+                                sub && isSelected && q.correctIndex !== optIdx;
+
+                              const btnProps = sub
+                                ? isCorrect
+                                  ? primaryButtonProps
+                                  : isWrongPick
+                                    ? {
+                                        bg: "#E11D48",
+                                        color: "white",
+                                        borderRadius: "lg",
+                                      }
+                                    : outlineButtonProps
+                                : isSelected
+                                  ? primaryButtonProps
+                                  : outlineButtonProps;
+
+                              return (
+                                <Button
+                                  key={optIdx}
+                                  {...btnProps}
+                                  size="sm"
+                                  justifyContent="flex-start"
+                                  whiteSpace="normal"
+                                  h="auto"
+                                  py={2.5}
+                                  px={3}
+                                  textAlign="left"
+                                  disabled={Boolean(sub)}
+                                  onClick={() => pickOption(qIdx, optIdx)}
+                                >
+                                  {opt}
+                                </Button>
+                              );
+                            })}
+                          </VStack>
+                        </Box>
                       );
                     })}
                   </VStack>
-                </Box>
-              );
-            })}
-          </VStack>
 
-          {error && (
-            <Text color="#FF5C77" fontSize="sm" mt={3}>
-              {error}
-            </Text>
-          )}
+                  {error && (
+                    <Text color="#FF5C77" fontSize="sm" mt={3}>
+                      {error}
+                    </Text>
+                  )}
 
-          {!sub && (
-            <Button
-              {...goldButtonProps}
-              w="100%"
-              mt={5}
-              loading={isSubmitting}
-              disabled={!allAnswered}
-              onClick={handleSubmit}
-            >
-              LOCK IN ANSWERS
-            </Button>
-          )}
-            </>
-          )}
-        </Box>
-      </GridItem>
+                  {!sub && (
+                    <Button
+                      {...goldButtonProps}
+                      w="100%"
+                      mt={5}
+                      loading={isSubmitting}
+                      disabled={!allAnswered}
+                      onClick={handleSubmit}
+                    >
+                      LOCK IN ANSWERS
+                    </Button>
+                  )}
+                </>
+              )}
+            </Box>
+          </GridItem>
 
-      <GridItem minW={0}>
-        <VStack align="stretch" gap={6}>
-          <LeaderboardTable
-            title="Squad"
-            accent="brand.gold"
-            entries={challenge.squadLeaderboard}
-          />
-          <LeaderboardTable
-            title="Global"
-            accent="brand.cyan"
-            entries={challenge.globalLeaderboard}
-            showRecruit
-            onRecruit={(username) => sendRequest(username)}
-          />
-        </VStack>
-      </GridItem>
-    </Grid>
+          <GridItem minW={0}>
+            <VStack align="stretch" gap={6}>
+              <LeaderboardTable
+                title="Squad"
+                accent="brand.gold"
+                entries={challenge.squadLeaderboard}
+              />
+              <LeaderboardTable
+                title="Global"
+                accent="brand.cyan"
+                entries={challenge.globalLeaderboard}
+                showRecruit
+                onRecruit={(username) => sendRequest(username)}
+              />
+            </VStack>
+          </GridItem>
+        </Grid>
+      )}
+    </VStack>
   );
 }

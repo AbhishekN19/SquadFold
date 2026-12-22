@@ -33,6 +33,9 @@ const userSchema = new Schema(
       unique: true,
       sparse: true,
     },
+    steamAvatar: {
+      type: String,
+    },
   },
   { timestamps: true },
 );

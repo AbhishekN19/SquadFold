@@ -178,81 +178,158 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
             height: "auto",
             maxHeight: "480px",
             display: "block",
+            overflow: "visible",
           }}
         >
           <defs>
-            {leaves.map((leaf, idx) => (
-              <clipPath key={idx} id={`bubble-clip-${idx}`}>
-                <circle r={leaf.r} />
-              </clipPath>
-            ))}
+            {leaves.map((leaf) => {
+              if (!("id" in leaf.data)) return null;
+              const isHovered = hoveredId === leaf.data.id;
+              const clipR = isHovered ? Math.max(leaf.r, 108) : leaf.r;
+              return (
+                <clipPath key={leaf.data.id} id={`bubble-clip-${leaf.data.id}`}>
+                  <circle r={clipR} />
+                </clipPath>
+              );
+            })}
           </defs>
 
-          {leaves.map((leaf, idx) => {
-            if (!("id" in leaf.data)) return null;
-            const d = leaf.data;
-            const isHovered = hoveredId === d.id;
-            const dimmed = hoveredId !== null && !isHovered;
+          {[...leaves]
+            .sort((a, b) => {
+              const aHovered = "id" in a.data && a.data.id === hoveredId ? 1 : 0;
+              const bHovered = "id" in b.data && b.data.id === hoveredId ? 1 : 0;
+              return aHovered - bHovered;
+            })
+            .map((leaf) => {
+              if (!("id" in leaf.data)) return null;
+              const d = leaf.data;
+              const isHovered = hoveredId === d.id;
+              const dimmed = hoveredId !== null && !isHovered;
 
-            return (
-              <g
-                key={d.id}
-                transform={`translate(${leaf.x}, ${leaf.y})`}
-                onMouseEnter={() => setHoveredId(d.id)}
-                onMouseLeave={() => setHoveredId(null)}
-                onClick={() => setSelectedId(d.id)}
-                style={{
-                  cursor: "pointer",
-                  opacity: dimmed ? 0.45 : 1,
-                  transition: "opacity 0.2s ease",
-                }}
-              >
-                <circle r={leaf.r} fill={d.color} fillOpacity={0.22} />
-                <image
-                  href={getSteamImageUrl(d.appId)}
-                  x={-leaf.r}
-                  y={-leaf.r}
-                  width={leaf.r * 2}
-                  height={leaf.r * 2}
-                  preserveAspectRatio="xMidYMid slice"
-                  clipPath={`url(#bubble-clip-${idx})`}
-                />
-                <circle
-                  r={leaf.r}
-                  fill={d.color}
-                  fillOpacity={isHovered ? 0.22 : 0.42}
-                  stroke={d.color}
-                  strokeWidth={isHovered ? 2.5 : 1.75}
-                />
-                {leaf.r >= 26 && (
-                  <>
-                    <text
-                      textAnchor="middle"
-                      dy="-0.15em"
-                      fill="#F8FAFC"
-                      fontSize={Math.min(13, Math.max(9, leaf.r / 4))}
-                      fontWeight="700"
-                      style={{ textShadow: "0 1px 4px rgba(0,0,0,0.95)" }}
+              const hoverR = Math.max(leaf.r, 108);
+              const activeR = isHovered ? hoverR : leaf.r;
+              const scale = dimmed ? 0.72 : 1;
+
+              const tx = isHovered
+                ? Math.min(Math.max(leaf.x, hoverR + 6), WIDTH - hoverR - 6)
+                : leaf.x;
+              const ty = isHovered
+                ? Math.min(Math.max(leaf.y, hoverR + 6), HEIGHT - hoverR - 6)
+                : leaf.y;
+
+              const maxChars = Math.max(8, Math.floor(leaf.r / 5.2));
+              const shortName =
+                d.gameName.length > maxChars
+                  ? `${d.gameName.slice(0, maxChars - 1)}…`
+                  : d.gameName;
+
+              return (
+                <g
+                  key={d.id}
+                  transform={`translate(${tx}, ${ty}) scale(${scale})`}
+                  onMouseEnter={() => setHoveredId(d.id)}
+                  onMouseLeave={() => setHoveredId(null)}
+                  onClick={() => setSelectedId(d.id)}
+                  style={{
+                    cursor: "pointer",
+                    opacity: dimmed ? 0.3 : 1,
+                    transition:
+                      "transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease",
+                  }}
+                >
+                  <circle r={activeR} fill={d.color} fillOpacity={0.2} />
+                  <image
+                    href={getSteamImageUrl(d.appId)}
+                    x={-activeR}
+                    y={-activeR}
+                    width={activeR * 2}
+                    height={activeR * 2}
+                    preserveAspectRatio="xMidYMid slice"
+                    clipPath={`url(#bubble-clip-${d.id})`}
+                  />
+                  <circle
+                    r={activeR}
+                    fill={d.color}
+                    fillOpacity={isHovered ? 0.1 : 0.36}
+                    stroke={isHovered ? "#F4AF1B" : d.color}
+                    strokeWidth={isHovered ? 3 : 1.5}
+                  />
+
+                  {isHovered ? (
+                    <foreignObject
+                      x={-activeR * 0.8}
+                      y={-activeR * 0.55}
+                      width={activeR * 1.6}
+                      height={activeR * 1.1}
+                      style={{ pointerEvents: "none" }}
                     >
-                      {d.gameName.length > 14
-                        ? `${d.gameName.slice(0, 13)}…`
-                        : d.gameName}
-                    </text>
-                    <text
-                      textAnchor="middle"
-                      dy="1.15em"
-                      fill="#F4AF1B"
-                      fontSize={Math.min(11, Math.max(8, leaf.r / 4.8))}
-                      fontWeight="700"
-                      style={{ textShadow: "0 1px 4px rgba(0,0,0,0.95)" }}
-                    >
-                      {(d.minutes / 60).toFixed(1)}h
-                    </text>
-                  </>
-                )}
-              </g>
-            );
-          })}
+                      <Box
+                        h="100%"
+                        display="flex"
+                        flexDirection="column"
+                        alignItems="center"
+                        justifyContent="center"
+                        textAlign="center"
+                        px={2}
+                      >
+                        <Box
+                          bg="rgba(0, 0, 0, 0.84)"
+                          borderWidth="1px"
+                          borderColor="rgba(244, 175, 27, 0.55)"
+                          borderRadius="lg"
+                          px={3}
+                          py={2}
+                          maxW="100%"
+                        >
+                          <Text
+                            color="#F8FAFC"
+                            fontSize="xs"
+                            fontWeight="700"
+                            lineHeight="1.25"
+                            wordBreak="break-word"
+                          >
+                            {d.gameName}
+                          </Text>
+                          <Text
+                            color="#F4AF1B"
+                            fontSize="xs"
+                            fontWeight="700"
+                            mt={0.5}
+                          >
+                            {(d.minutes / 60).toFixed(1)} hrs
+                          </Text>
+                        </Box>
+                      </Box>
+                    </foreignObject>
+                  ) : (
+                    leaf.r >= 52 && (
+                      <>
+                        <text
+                          textAnchor="middle"
+                          dy="-0.15em"
+                          fill="#F8FAFC"
+                          fontSize={Math.min(13, Math.max(10, leaf.r / 4.5))}
+                          fontWeight="700"
+                          style={{ textShadow: "0 1px 4px rgba(0,0,0,0.95)" }}
+                        >
+                          {shortName}
+                        </text>
+                        <text
+                          textAnchor="middle"
+                          dy="1.15em"
+                          fill="#F4AF1B"
+                          fontSize={Math.min(11, Math.max(9, leaf.r / 5.2))}
+                          fontWeight="700"
+                          style={{ textShadow: "0 1px 4px rgba(0,0,0,0.95)" }}
+                        >
+                          {(d.minutes / 60).toFixed(1)}h
+                        </text>
+                      </>
+                    )
+                  )}
+                </g>
+              );
+            })}
         </svg>
       </Box>
 

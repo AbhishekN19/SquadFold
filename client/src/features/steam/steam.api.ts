@@ -2,6 +2,7 @@ import { baseApi } from "../../store/api";
 import type {
   GameAchievementsResponse,
   SteamActivityResponse,
+  SteamFriendsResponse,
 } from "./steam.types";
 
 export const steamApi = baseApi.injectEndpoints({
@@ -21,6 +22,14 @@ export const steamApi = baseApi.injectEndpoints({
     getGameAchievements: builder.query<GameAchievementsResponse, number>({
       query: (appId) => `/steam/achievements/${appId}`,
     }),
+    getSteamFriends: builder.query<
+      SteamFriendsResponse,
+      { page?: number; limit?: number }
+    >({
+      query: ({ page = 1, limit = 8 }) =>
+        `/steam/friends?page=${page}&limit=${limit}`,
+      providesTags: ["SteamActivity"],
+    }),
   }),
 });
 
@@ -29,4 +38,5 @@ export const {
   useSyncSteamMutation,
   useUnlinkSteamMutation,
   useGetGameAchievementsQuery,
+  useGetSteamFriendsQuery,
 } = steamApi;
