@@ -43,3 +43,22 @@ export interface GameAchievementsResponse {
   appId: number;
   squad: SquadAchievementEntry[];
 }
+
+export interface SteamFriendEntry {
+  steamId: string;
+  personaName: string;
+  avatar: string;
+  onlineState: number;
+  gameExtraInfo: string | null;
+  inSquadFold: boolean;
+  squadFoldUsername: string | null;
+}
+
+export interface SteamFriendsResponse {
+  friends: SteamFriendEntry[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  privacyRestricted: boolean;
+}

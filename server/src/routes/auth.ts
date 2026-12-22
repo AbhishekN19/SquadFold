@@ -3,6 +3,7 @@ import { type Response, Router } from "express";
 import jwt from "jsonwebtoken";
 import { User } from "../models/User";
 import { AuthRequest, requireAuth } from "../middleware/auth";
+import { fetchSteamPlayerSummaries } from "../services/steamFriends.js";
 
 const router = Router();
 
@@ -70,6 +71,7 @@ router.post("/signup", async (req, res) => {
       username: user.username,
       email: user.email,
       steamId: user.steamId ?? null,
+      steamAvatar: user.steamAvatar ?? null,
     },
   });
 });
@@ -98,6 +100,7 @@ router.post("/login", async (req, res) => {
       username: user.username,
       email: user.email,
       steamId: user.steamId ?? null,
+      steamAvatar: user.steamAvatar ?? null,
     },
   });
 });
@@ -114,12 +117,26 @@ router.get("/me", requireAuth, async (req: AuthRequest, res) => {
     return;
   }
 
+  if (user.steamId && !user.steamAvatar) {
+    try {
+      const [summary] = await fetchSteamPlayerSummaries([user.steamId]);
+      const avatar = summary?.avatarfull ?? summary?.avatarmedium;
+      if (avatar) {
+        user.steamAvatar = avatar;
+        await user.save();
+      }
+    } catch {
+      // Non-fatal: continue without avatar
+    }
+  }
+
   res.json({
     user: {
       id: user.id,
       username: user.username,
       email: user.email,
       steamId: user.steamId ?? null,
+      steamAvatar: user.steamAvatar ?? null,
     },
   });
 });

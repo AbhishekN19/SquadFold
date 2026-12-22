@@ -3,6 +3,7 @@ export interface User {
   username: string;
   email: string;
   steamId: string | null;
+  steamAvatar: string | null;
 }
 
 export interface LoginPayload {

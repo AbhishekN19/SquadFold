@@ -1,5 +1,4 @@
 import {
-  Badge,
   Box,
   Button,
   Center,
@@ -14,17 +13,19 @@ import {
   VStack,
 } from "@chakra-ui/react";
 import { useState, type SubmitEvent } from "react";
+import DailyPuzzlePanel from "./components/DailyPuzzlePanel";
 import FriendsPanel from "./components/FriendsPanel";
+import HomeHero from "./components/HomeHero";
+import Navbar, { type NavTab, type QuizMode } from "./components/Navbar";
+import SquadActivity from "./components/SquadActivity";
+import SteamCard from "./components/SteamCard";
+import SteamFriendsList from "./components/SteamFriendsList";
 import { useAuth } from "./features/auth";
 import {
-  outlineButtonProps,
   primaryButtonProps,
   squadCardProps,
   squadInputProps,
 } from "./theme";
-import DailyPuzzlePanel from "./components/DailyPuzzlePanel";
-import SteamCard from "./components/SteamCard";
-import SquadActivity from "./components/SquadActivity";
 
 function BrandHeader() {
   return (
@@ -108,15 +109,13 @@ export default function App() {
     setMode,
     login,
     signup,
-    logout,
   } = useAuth();
 
+  const [activeTab, setActiveTab] = useState<NavTab>("home");
+  const [quizMode, setQuizMode] = useState<QuizMode>("global");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [activeTab, setActiveTab] = useState<"puzzle" | "steam" | "feed">(
-    "puzzle",
-  );
 
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -130,6 +129,11 @@ export default function App() {
       setEmail("");
       setPassword("");
     }
+  }
+
+  function handleSelectQuiz(nextQuiz: QuizMode) {
+    setQuizMode(nextQuiz);
+    setActiveTab("quiz");
   }
 
   if (isLoading) {
@@ -150,6 +154,13 @@ export default function App() {
     return (
       <Box minH="100vh" bg="brand.void" position="relative">
         <AmbientBackdrop />
+        <Navbar
+          activeTab={activeTab}
+          quizMode={quizMode}
+          onSelectTab={setActiveTab}
+          onSelectQuiz={handleSelectQuiz}
+        />
+
         <Container
           maxW="7xl"
           px={{ base: 4, md: 8 }}
@@ -157,120 +168,52 @@ export default function App() {
           position="relative"
           zIndex={1}
         >
-          <Box {...squadCardProps} mb={6}>
-            <TopAccentBar />
-            <HStack
-              justify="space-between"
-              align="center"
-              flexWrap="wrap"
-              gap={4}
-            >
-              <Box>
-                <BrandHeader />
-                <HStack gap={2} mb={6} flexWrap="wrap">
-                  <Button
-                    {...(activeTab === "puzzle"
-                      ? primaryButtonProps
-                      : outlineButtonProps)}
-                    size="sm"
-                    onClick={() => setActiveTab("puzzle")}
-                  >
-                    DAILY PUZZLE
-                  </Button>
-                  <Button
-                    {...(activeTab === "steam"
-                      ? primaryButtonProps
-                      : outlineButtonProps)}
-                    size="sm"
-                    onClick={() => setActiveTab("steam")}
-                  >
-                    STEAM ACTIVITY
-                  </Button>
-                  <Button
-                    {...(activeTab === "feed"
-                      ? primaryButtonProps
-                      : outlineButtonProps)}
-                    size="sm"
-                    onClick={() => setActiveTab("feed")}
-                  >
-                    ACTIVITY FEED
-                  </Button>
-                </HStack>
+          {activeTab === "home" && <HomeHero onNavigate={setActiveTab} />}
 
-                {activeTab === "puzzle" && <DailyPuzzlePanel />}
+          {activeTab === "quiz" && (
+            <DailyPuzzlePanel
+              quizMode={quizMode}
+              onChangeQuizMode={setQuizMode}
+            />
+          )}
 
-                {activeTab === "steam" && (
-                  <Grid
-                    templateColumns={{ base: "1fr", lg: "2fr 1fr" }}
-                    gap={6}
-                    alignItems="start"
-                  >
-                    <GridItem minW={0}>
-                      <SquadActivity />
-                    </GridItem>
-                    <GridItem minW={0}>
-                      <SteamCard />
-                      <FriendsPanel />
-                    </GridItem>
-                  </Grid>
-                )}
-
-                {activeTab === "feed" && (
-                  <Box {...squadCardProps} textAlign="center" py={12}>
-                    <Heading size="md" mb={2} letterSpacing="0.04em">
-                      SQUAD{" "}
-                      <Box as="span" color="brand.gold">
-                        FEED
-                      </Box>
-                    </Heading>
-                    <Text color="brand.muted" fontSize="sm">
-                      Coming soon — achievements unlocked, new games played, and
-                      daily streaks in a live feed.
-                    </Text>
-                  </Box>
-                )}
-                <HStack mt={2} gap={2} flexWrap="wrap">
-                  <Badge
-                    bg="rgba(3, 159, 190, 0.16)"
-                    color="brand.cyan"
-                    borderWidth="1px"
-                    borderColor="brand.cyan"
-                    px={2.5}
-                    py={0.5}
-                    borderRadius="full"
-                  >
-                    ONLINE
-                  </Badge>
-                  <Text color="brand.text" fontWeight="600">
-                    Ready up,{" "}
-                    <Box as="span" color="brand.gold">
-                      {user.username}
-                    </Box>
-                  </Text>
-                  <Text color="brand.muted" fontSize="xs">
-                    ({user.email})
-                  </Text>
-                </HStack>
-              </Box>
-              <Button {...outlineButtonProps} size="sm" onClick={logout}>
-                Jack Out
-              </Button>
-            </HStack>
-          </Box>
-
-          <Grid
-            templateColumns={{ base: "1fr", lg: "2fr 1fr" }}
-            gap={6}
-            alignItems="start"
-          >
-            <GridItem minW={0}>
-              <SquadActivity />
-            </GridItem>
-            <GridItem minW={0}>
+          {activeTab === "activity" && (
+            <VStack align="stretch" gap={6}>
               <SteamCard />
-              <FriendsPanel />
-            </GridItem>
-          </Grid>
+              <SquadActivity />
+            </VStack>
+          )}
+
+          {activeTab === "friends" && (
+            <Grid
+              templateColumns={{ base: "1fr", lg: "1fr 1fr" }}
+              gap={6}
+              alignItems="start"
+            >
+              <GridItem minW={0}>
+                <FriendsPanel />
+              </GridItem>
+              <GridItem minW={0}>
+                <SteamFriendsList />
+              </GridItem>
+            </Grid>
+          )}
+
+          {activeTab === "feed" && (
+            <Box {...squadCardProps} textAlign="center" py={14}>
+              <Heading size="lg" mb={2} letterSpacing="0.04em">
+                SQUAD{" "}
+                <Box as="span" color="brand.gold">
+                  FEED
+                </Box>
+              </Heading>
+              <Text color="brand.muted" fontSize="sm" maxW="460px" mx="auto">
+                Coming soon — an interactive feed of newly unlocked
+                achievements, games your friends just started, and daily puzzle
+                streaks.
+              </Text>
+            </Box>
+          )}
         </Container>
       </Box>
     );

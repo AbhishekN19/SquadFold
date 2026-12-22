@@ -36,3 +36,29 @@ export interface SubmitChallengePayload {
   answers: number[];
   durationMs: number;
 }
+
+export interface SquadChallengeQuestion {
+  prompt: string;
+  options: string[];
+  imageUrl: string | null;
+  correctIndex?: number;
+}
+
+export interface SquadChallengeSubmission extends ChallengeSubmission {
+  verdict: string;
+}
+
+export type TodaySquadChallengeResponse =
+  | {
+      unlocked: false;
+      reason: "need_friends" | "need_steam_sync";
+      friendCount: number;
+      requiredFriends: number;
+    }
+  | {
+      unlocked: true;
+      date: string;
+      questions: SquadChallengeQuestion[];
+      submission: SquadChallengeSubmission | null;
+      squadLeaderboard: LeaderboardEntry[];
+    };
