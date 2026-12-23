@@ -14,8 +14,7 @@ import { useAuth } from "../features/auth";
 import { useSteam } from "../features/steam";
 
 export type NavTab = "home" | "quiz" | "activity" | "friends" | "feed";
-export type QuizMode = "global" | "squad";
-
+export type QuizMode = "global" | "squad" | "twitch";
 interface NavbarProps {
   activeTab: NavTab;
   quizMode: QuizMode;
@@ -145,6 +144,35 @@ export default function Navbar({
                         </Text>
                         <Text fontSize="xs" color="brand.muted">
                           3-question gaming trivia
+                        </Text>
+                      </Box>
+                    </Menu.Item>
+                    <Menu.Item
+                      value="twitch"
+                      borderRadius="lg"
+                      px={3}
+                      py={2}
+                      mt={1}
+                      cursor="pointer"
+                      bg={
+                        activeTab === "quiz" && quizMode === "twitch"
+                          ? "rgba(3, 159, 190, 0.16)"
+                          : "transparent"
+                      }
+                      color={
+                        activeTab === "quiz" && quizMode === "twitch"
+                          ? "brand.cyan"
+                          : "brand.text"
+                      }
+                      _hover={{ bg: "rgba(3, 159, 190, 0.12)" }}
+                      onClick={() => onSelectQuiz("twitch")}
+                    >
+                      <Box>
+                        <Text fontSize="sm" fontWeight="700">
+                          Twitch Chat Arcade
+                        </Text>
+                        <Text fontSize="xs" color="brand.muted">
+                          Tug-of-War, Higher/Lower &amp; Scramble
                         </Text>
                       </Box>
                     </Menu.Item>

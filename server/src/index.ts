@@ -6,6 +6,7 @@ import friendsRouter from "./routes/friends.js";
 import steamRouter from "./routes/steam.js";
 import challengeRouter from "./routes/challenge.js";
 import { startDailySteamSyncJob } from "./services/steamSync.js";
+import twitchRouter from "./routes/twitch.js";
 
 const app = express();
 app.use(express.json());
@@ -19,6 +20,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/friends", friendsRouter);
 app.use("/api/steam", steamRouter);
 app.use("/api/challenge", challengeRouter);
+app.use("/api/twitch", twitchRouter);
 
 const uri = process.env.MONGODB_URI;
 if (!uri) throw new Error("MONGODB_URI is missing in server/.env");
