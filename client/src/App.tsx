@@ -21,12 +21,8 @@ import SquadActivity from "./components/SquadActivity";
 import SteamCard from "./components/SteamCard";
 import SteamFriendsList from "./components/SteamFriendsList";
 import { useAuth } from "./features/auth";
-import {
-  primaryButtonProps,
-  squadCardProps,
-  squadInputProps,
-} from "./theme";
-
+import { primaryButtonProps, squadCardProps, squadInputProps } from "./theme";
+import TwitchGamesPanel from "./components/TwitchHamesPanel";
 function BrandHeader() {
   return (
     <HStack gap={2} align="center">
@@ -100,16 +96,8 @@ function TopAccentBar() {
 }
 
 export default function App() {
-  const {
-    user,
-    isLoading,
-    isSubmitting,
-    mode,
-    error,
-    setMode,
-    login,
-    signup,
-  } = useAuth();
+  const { user, isLoading, isSubmitting, mode, error, setMode, login, signup } =
+    useAuth();
 
   const [activeTab, setActiveTab] = useState<NavTab>("home");
   const [quizMode, setQuizMode] = useState<QuizMode>("global");
@@ -170,12 +158,15 @@ export default function App() {
         >
           {activeTab === "home" && <HomeHero onNavigate={setActiveTab} />}
 
-          {activeTab === "quiz" && (
-            <DailyPuzzlePanel
-              quizMode={quizMode}
-              onChangeQuizMode={setQuizMode}
-            />
-          )}
+          {activeTab === "quiz" &&
+            (quizMode === "twitch" ? (
+              <TwitchGamesPanel />
+            ) : (
+              <DailyPuzzlePanel
+                quizMode={quizMode}
+                onChangeQuizMode={setQuizMode}
+              />
+            ))}
 
           {activeTab === "activity" && (
             <VStack align="stretch" gap={6}>
