@@ -17,13 +17,17 @@ function getClientUrl(): string {
   return (process.env.CLIENT_URL || "http://localhost:5173").replace(/\/$/, "");
 }
 
+function getServerUrl(): string {
+  return (process.env.SERVER_URL || getClientUrl()).replace(/\/$/, "");
+}
+
 router.get("/auth", requireAuth, (_req, res) => {
-  const clientUrl = getClientUrl();
+  const serverUrl = getServerUrl();
   const params = new URLSearchParams({
     "openid.ns": "http://specs.openid.net/auth/2.0",
     "openid.mode": "checkid_setup",
-    "openid.return_to": `${clientUrl}/api/steam/callback`,
-    "openid.realm": clientUrl,
+    "openid.return_to": `${serverUrl}/api/steam/callback`,
+    "openid.realm": serverUrl,
     "openid.identity": "http://specs.openid.net/auth/2.0/identifier_select",
     "openid.claimed_id": "http://specs.openid.net/auth/2.0/identifier_select",
   });

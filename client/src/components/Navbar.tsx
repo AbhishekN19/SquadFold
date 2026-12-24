@@ -224,13 +224,6 @@ export default function Navbar({
             >
               FRIENDS
             </Button>
-
-            <Button
-              {...navButtonStyles(activeTab === "feed")}
-              onClick={() => onSelectTab("feed")}
-            >
-              FEED
-            </Button>
           </HStack>
 
           <Menu.Root positioning={{ placement: "bottom-end" }}>

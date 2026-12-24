@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { API_ORIGIN } from "../../store/api";
 import { useAuth } from "../auth";
 import {
   useConnectTwitchMutation,
@@ -48,7 +49,9 @@ export function useTwitch() {
   useEffect(() => {
     if (!room.connected) return;
 
-    const es = new EventSource("/api/twitch/stream", { withCredentials: true });
+    const es = new EventSource(`${API_ORIGIN}/api/twitch/stream`, {
+      withCredentials: true,
+    });
     es.onmessage = (event) => {
       try {
         setRoom(JSON.parse(event.data) as TwitchRoomState);

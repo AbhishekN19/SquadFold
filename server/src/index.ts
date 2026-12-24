@@ -9,6 +9,29 @@ import { startDailySteamSyncJob } from "./services/steamSync.js";
 import twitchRouter from "./routes/twitch.js";
 
 const app = express();
+app.set("trust proxy", 1);
+
+const allowedOrigin = (
+  process.env.CLIENT_URL || "http://localhost:5173"
+).replace(/\/$/, "");
+
+app.use((req, res, next) => {
+  if (req.headers.origin === allowedOrigin) {
+    res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader(
+      "Access-Control-Allow-Methods",
+      "GET,POST,PUT,DELETE,OPTIONS",
+    );
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  }
+  if (req.method === "OPTIONS") {
+    res.sendStatus(204);
+    return;
+  }
+  next();
+});
+
 app.use(express.json());
 app.use(cookieParser());
 
@@ -28,5 +51,6 @@ if (!uri) throw new Error("MONGODB_URI is missing in server/.env");
 await mongoose.connect(uri);
 console.log("MongoDB connected");
 
-app.listen(4000, () => console.log("API on http://localhost:4000"));
+const port = Number(process.env.PORT) || 4000;
+app.listen(port, () => console.log(`API on http://localhost:${port}`));
 startDailySteamSyncJob();

@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../store/api";
 import { useAuth } from "../auth";
 import {
   useGetSteamActivityQuery,
@@ -13,7 +14,7 @@ export function useSteam() {
   const [unlinkMutation, { isLoading: isUnlinking }] = useUnlinkSteamMutation();
 
   function linkSteam() {
-    window.location.href = "/api/steam/auth";
+    window.location.href = `${API_ORIGIN}/api/steam/auth`;
   }
 
   async function syncSteam() {
