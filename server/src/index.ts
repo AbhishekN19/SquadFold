@@ -11,14 +11,23 @@ import twitchRouter from "./routes/twitch.js";
 const app = express();
 app.set("trust proxy", 1);
 
-const allowedOrigin = (
-  process.env.CLIENT_URL || "http://localhost:5173"
-).replace(/\/$/, "");
+const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
+  .split(",")
+  .map((o) => o.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+
+function isAllowedOrigin(origin: string | undefined): origin is string {
+  if (!origin) return false;
+  if (allowedOrigins.includes(origin)) return true;
+  return /^https:\/\/squad-?fold.*\.vercel\.app$/.test(origin);
+}
 
 app.use((req, res, next) => {
-  if (req.headers.origin === allowedOrigin) {
-    res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+  const origin = req.headers.origin;
+  if (isAllowedOrigin(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader("Vary", "Origin");
     res.setHeader(
       "Access-Control-Allow-Methods",
       "GET,POST,PUT,DELETE,OPTIONS",
