@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "../auth";
 import {
   useConnectTwitchMutation,
   useDisconnectTwitchMutation,
+  useGetTwitchLeaderboardQuery,
+  useLinkTwitchChannelMutation,
   useNextHigherLowerTurnMutation,
   usePickHigherLowerMutation,
   useStartTwitchGameMutation,
   useStopTwitchGameMutation,
   useToggleTwitchPauseMutation,
+  useUnlinkTwitchChannelMutation,
 } from "./twitch.api";
 import type { TwitchGameType, TwitchRoomState } from "./twitch.types";
 
@@ -15,12 +19,20 @@ const EMPTY_ROOM: TwitchRoomState = {
   channel: null,
   recentChat: [],
   mvpLeaderboard: [],
+  lifetimeLeaderboard: [],
   game: null,
 };
 
 export function useTwitch() {
+  const { user } = useAuth();
+  const linkedChannel = user?.twitchChannel ?? null;
+
   const [room, setRoom] = useState<TwitchRoomState>(EMPTY_ROOM);
   const [error, setError] = useState<string | null>(null);
+
+  const { data: savedBoard } = useGetTwitchLeaderboardQuery(undefined, {
+    skip: !linkedChannel,
+  });
 
   const [connectMut, { isLoading: isConnecting }] = useConnectTwitchMutation();
   const [disconnectMut] = useDisconnectTwitchMutation();
@@ -30,6 +42,8 @@ export function useTwitch() {
   const [nextTurnMut, { isLoading: isAdvancing }] =
     useNextHigherLowerTurnMutation();
   const [togglePauseMut] = useToggleTwitchPauseMutation();
+  const [linkMut, { isLoading: isLinking }] = useLinkTwitchChannelMutation();
+  const [unlinkMut] = useUnlinkTwitchChannelMutation();
 
   useEffect(() => {
     if (!room.connected) return;
@@ -121,12 +135,35 @@ export function useTwitch() {
     }
   }
 
+  async function linkChannel(channel: string) {
+    setError(null);
+    try {
+      await linkMut({ channel }).unwrap();
+    } catch (err) {
+      setError(
+        (err as { data?: { error?: string } })?.data?.error ??
+          "Could not link Twitch channel",
+      );
+    }
+  }
+
+  async function unlinkChannel() {
+    await unlinkMut();
+  }
+
+  const lifetimeLeaderboard = room.connected
+    ? (room.lifetimeLeaderboard ?? [])
+    : (savedBoard?.leaderboard ?? []);
+
   return {
     room,
     error,
+    linkedChannel,
+    lifetimeLeaderboard,
     isConnecting,
     isStarting,
     isAdvancing,
+    isLinking,
     connect,
     disconnect,
     startGame,
@@ -134,5 +171,7 @@ export function useTwitch() {
     pickHigherLower,
     nextHigherLowerTurn,
     togglePause,
+    linkChannel,
+    unlinkChannel,
   };
 }

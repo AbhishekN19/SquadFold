@@ -35,9 +35,12 @@ export default function TwitchGamesPanel() {
   const {
     room,
     error,
+    linkedChannel,
+    lifetimeLeaderboard,
     isConnecting,
     isStarting,
     isAdvancing,
+    isLinking,
     connect,
     disconnect,
     startGame,
@@ -45,14 +48,17 @@ export default function TwitchGamesPanel() {
     pickHigherLower,
     nextHigherLowerTurn,
     togglePause,
+    linkChannel,
+    unlinkChannel,
   } = useTwitch();
 
   const [channelInput, setChannelInput] = useState("");
 
   async function handleConnect(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!channelInput.trim()) return;
-    await connect(channelInput);
+    const target = channelInput.trim() || linkedChannel || "";
+    if (!target) return;
+    await connect(target);
   }
 
   const game = room.game;
@@ -92,27 +98,62 @@ export default function TwitchGamesPanel() {
               </Button>
             </HStack>
           ) : (
-            <form onSubmit={handleConnect}>
-              <HStack gap={2}>
-                <Input
-                  {...squadInputProps}
-                  size="sm"
-                  w={{ base: "180px", sm: "230px" }}
-                  placeholder="Twitch channel (e.g. shroud)"
-                  value={channelInput}
-                  onChange={(e) => setChannelInput(e.target.value)}
-                  required
-                />
+            <HStack gap={2} flexWrap="wrap">
+              {linkedChannel && (
                 <Button
-                  {...goldButtonProps}
+                  {...primaryButtonProps}
                   size="sm"
-                  type="submit"
                   loading={isConnecting}
+                  onClick={() => connect(linkedChannel)}
                 >
-                  CONNECT
+                  CONNECT #{linkedChannel.toUpperCase()}
                 </Button>
-              </HStack>
-            </form>
+              )}
+              <form onSubmit={handleConnect}>
+                <HStack gap={2}>
+                  <Input
+                    {...squadInputProps}
+                    size="sm"
+                    w={{ base: "160px", sm: "210px" }}
+                    placeholder={
+                      linkedChannel
+                        ? `Or other channel...`
+                        : "Twitch channel (e.g. shroud)"
+                    }
+                    value={channelInput}
+                    onChange={(e) => setChannelInput(e.target.value)}
+                    required={!linkedChannel}
+                  />
+                  <Button
+                    {...goldButtonProps}
+                    size="sm"
+                    type="submit"
+                    loading={isConnecting}
+                  >
+                    CONNECT
+                  </Button>
+                  {channelInput.trim() && (
+                    <Button
+                      {...outlineButtonProps}
+                      size="sm"
+                      loading={isLinking}
+                      onClick={() => linkChannel(channelInput)}
+                    >
+                      Save Link
+                    </Button>
+                  )}
+                </HStack>
+              </form>
+              {linkedChannel && (
+                <Button
+                  {...outlineButtonProps}
+                  size="sm"
+                  onClick={unlinkChannel}
+                >
+                  Unlink #{linkedChannel}
+                </Button>
+              )}
+            </HStack>
           )}
         </HStack>
 
@@ -174,7 +215,7 @@ export default function TwitchGamesPanel() {
         )}
       </Box>
 
-      {room.connected && (
+      {(room.connected || linkedChannel) && (
         <Grid
           templateColumns={{ base: "1fr", lg: "1.35fr 1fr" }}
           gap={6}
@@ -182,7 +223,17 @@ export default function TwitchGamesPanel() {
         >
           <GridItem minW={0}>
             <Box {...squadCardProps} minH="320px">
-              {!game ? (
+              {!room.connected ? (
+                <VStack justify="center" minH="260px" textAlign="center" gap={2}>
+                  <Heading size="md" color="brand.cyan">
+                    READY TO GO LIVE ON #{linkedChannel?.toUpperCase()}
+                  </Heading>
+                  <Text color="brand.muted" fontSize="sm">
+                    Click CONNECT #{linkedChannel?.toUpperCase()} above to start
+                    hosting chat games!
+                  </Text>
+                </VStack>
+              ) : !game ? (
                 <VStack
                   justify="center"
                   minH="260px"
@@ -672,18 +723,18 @@ export default function TwitchGamesPanel() {
                   textTransform="uppercase"
                   mb={3}
                 >
-                  Chat{" "}
-                  <Box as="span" color="brand.gold">
+                  All-Time Channel{" "}
+                  <Box as="span" color="brand.cyan">
                     MVPs
                   </Box>
                 </Heading>
-                {room.mvpLeaderboard.length === 0 ? (
+                {lifetimeLeaderboard.length === 0 ? (
                   <Text fontSize="sm" color="brand.muted">
-                    No points scored yet this session.
+                    No lifetime chatter points recorded yet.
                   </Text>
                 ) : (
                   <VStack align="stretch" gap={1.5}>
-                    {room.mvpLeaderboard.map((entry, idx) => (
+                    {lifetimeLeaderboard.map((entry, idx) => (
                       <HStack
                         key={entry.username}
                         {...listRowProps}
@@ -692,7 +743,7 @@ export default function TwitchGamesPanel() {
                         <Text fontSize="sm" fontWeight="600">
                           #{idx + 1} {entry.username}
                         </Text>
-                        <Badge color="brand.gold" bg="rgba(244, 175, 27, 0.14)">
+                        <Badge color="brand.cyan" bg="rgba(3, 159, 190, 0.16)">
                           {entry.points} pts
                         </Badge>
                       </HStack>
@@ -701,42 +752,85 @@ export default function TwitchGamesPanel() {
                 )}
               </Box>
 
-              <Box {...squadCardProps}>
-                <Heading
-                  size="sm"
-                  letterSpacing="0.06em"
-                  textTransform="uppercase"
-                  mb={3}
-                >
-                  Live{" "}
-                  <Box as="span" color="brand.cyan">
-                    Chat
-                  </Box>
-                </Heading>
-                {room.recentChat.length === 0 ? (
-                  <Text fontSize="sm" color="brand.muted">
-                    Waiting for messages in #{room.channel}...
-                  </Text>
-                ) : (
-                  <VStack
-                    align="stretch"
-                    gap={1.5}
-                    maxH="240px"
-                    overflowY="auto"
-                  >
-                    {room.recentChat.map((msg, i) => (
-                      <Text key={`${msg.at}-${i}`} fontSize="xs">
-                        <Box as="span" color="brand.gold" fontWeight="700">
-                          {msg.username}:{" "}
-                        </Box>
-                        <Box as="span" color="brand.text">
-                          {msg.message}
-                        </Box>
+              {room.connected && (
+                <>
+                  <Box {...squadCardProps}>
+                    <Heading
+                      size="sm"
+                      letterSpacing="0.06em"
+                      textTransform="uppercase"
+                      mb={3}
+                    >
+                      Session{" "}
+                      <Box as="span" color="brand.gold">
+                        MVPs
+                      </Box>
+                    </Heading>
+                    {room.mvpLeaderboard.length === 0 ? (
+                      <Text fontSize="sm" color="brand.muted">
+                        No points scored yet this session.
                       </Text>
-                    ))}
-                  </VStack>
-                )}
-              </Box>
+                    ) : (
+                      <VStack align="stretch" gap={1.5}>
+                        {room.mvpLeaderboard.map((entry, idx) => (
+                          <HStack
+                            key={entry.username}
+                            {...listRowProps}
+                            justify="space-between"
+                          >
+                            <Text fontSize="sm" fontWeight="600">
+                              #{idx + 1} {entry.username}
+                            </Text>
+                            <Badge
+                              color="brand.gold"
+                              bg="rgba(244, 175, 27, 0.14)"
+                            >
+                              {entry.points} pts
+                            </Badge>
+                          </HStack>
+                        ))}
+                      </VStack>
+                    )}
+                  </Box>
+
+                  <Box {...squadCardProps}>
+                    <Heading
+                      size="sm"
+                      letterSpacing="0.06em"
+                      textTransform="uppercase"
+                      mb={3}
+                    >
+                      Live{" "}
+                      <Box as="span" color="brand.cyan">
+                        Chat
+                      </Box>
+                    </Heading>
+                    {room.recentChat.length === 0 ? (
+                      <Text fontSize="sm" color="brand.muted">
+                        Waiting for messages in #{room.channel}...
+                      </Text>
+                    ) : (
+                      <VStack
+                        align="stretch"
+                        gap={1.5}
+                        maxH="240px"
+                        overflowY="auto"
+                      >
+                        {room.recentChat.map((msg, i) => (
+                          <Text key={`${msg.at}-${i}`} fontSize="xs">
+                            <Box as="span" color="brand.gold" fontWeight="700">
+                              {msg.username}:{" "}
+                            </Box>
+                            <Box as="span" color="brand.text">
+                              {msg.message}
+                            </Box>
+                          </Text>
+                        ))}
+                      </VStack>
+                    )}
+                  </Box>
+                </>
+              )}
             </VStack>
           </GridItem>
         </Grid>

@@ -1,50 +1,61 @@
 # SquadFold
 
-SquadFold is a hangout for gaming friends: see what your squad is playing and watching, and compete in daily puzzle and trivia challenges.
+SquadFold is a hangout for gaming friends and streamers: link your Steam account to track squad playtime and achievements, compete in daily gaming quizzes, and host live Twitch chat downtime games.
 
 ## About
 
-SquadFold brings a friend group's hobbies into one place. Add your friends, link your Steam account to see what everyone has been playing, take on a daily puzzle or trivia challenge, and share the anime and shows you've been watching.
+SquadFold brings a friend group's gaming hobbies into one place. Add your friends, link your Steam account to explore what everyone has been playing in an interactive bubble chart, challenge your squad to daily trivia and personalized "Know Your Squad" quizzes, or connect a Twitch channel for live chat games.
 
-It is a personal, non-commercial project built with MongoDB, Express, React, and Node.js (TypeScript on both client and server), developed in the open as a way to learn full-stack development from the basics to advanced techniques.
+It is a personal, non-commercial project built with MongoDB, Express, React, and Node.js (TypeScript on both client and server), developed in the open to learn full-stack development from the basics to production patterns.
 
-Status: early development (Session 2 in progress).
+Status: **Active development** (Sessions 1–10 merged to `main`; currently building Twitch linking & lifetime chatter leaderboards on `feat/twitch-link`).
 
 ## Tech Stack
 
-- **Frontend:** React 19, TypeScript, Vite, ESLint
-- **Backend:** Node.js, Express 5, TypeScript (`tsx`)
-- **Database:** MongoDB with Mongoose
+- **Frontend:** React 19, TypeScript, Vite 8, Redux Toolkit + RTK Query, Chakra UI v3, D3.js (`d3` v7), ESLint
+- **Backend:** Node.js, Express 5, TypeScript (`tsx`), `bcryptjs`, `jsonwebtoken`, `cookie-parser`, `tmi.js`
+- **Database:** MongoDB Atlas with Mongoose 9
 
 ## Project Structure
 
-- `client/` — React + TypeScript frontend (Vite dev server with `/api` proxied to `http://localhost:4000`)
-- `server/` — Express + TypeScript API server running on port `4000`
+- `client/` — React + TypeScript frontend (`features/` Redux slices/APIs/facades, `theme/` Chakra v3 design system, `components/` UI, Vite dev proxy for `/api` → `http://localhost:4000`)
+- `server/` — Express + TypeScript API server (`models/`, `routes/`, `services/`, `middleware/`) running on port `4000`
 
 ## Progress So Far
 
-### Session 1: Setup (`main`)
-- Initialized Git repository with `.gitignore`, `LICENSE`, and `README.md`.
-- Scaffolded `client/` (React + TypeScript + Vite + ESLint) and `server/` (Express + TypeScript).
-- Configured Vite dev proxy in `client/vite.config.ts` so `/api` requests forward to `http://localhost:4000`.
-- Added `GET /api/health` returning `{"ok": true}`.
+### Phase 1: Foundation, Accounts & Friends
+- **Session 1 — Setup (`main`):** Git repo, `client/` and `server/` TypeScript scaffolds, Vite `/api` proxy, `GET /api/health`.
+- **Session 2 — Database (`feat/database`, PR #1):** Connected MongoDB via Mongoose and updated `/api/health` to report database readiness.
+- **Session 3 — Authentication (`feat/auth`, PR #2):** Signup, login, logout, and `/api/auth/me` using `bcryptjs` password hashing and `httpOnly` JWT cookies.
+- **Session 4 — Friends & Redux (`feat/friends`, PR #3):** Friend requests (send, accept, decline, cancel, remove with confirmation modal), case-insensitive username uniqueness (`usernameLower`), and Redux Toolkit + RTK Query setup.
 
-### Session 2: Database (`feat/database`, in progress)
-- Added `mongoose` to `server/` and updated the `dev` script to load `server/.env` (`tsx watch --env-file=.env src/index.ts`).
-- Added `server/.env.example` with `MONGODB_URI=` (actual `server/.env` stays untracked).
-- Connected `server/src/index.ts` to MongoDB via `mongoose.connect(uri)` on startup.
-- Updated `GET /api/health` to return `{"ok": true, "db": true}` when Mongoose is connected (`readyState === 1`).
+### Phase 2: UI Architecture & Steam Integration
+- **Session 5 — Chakra UI & Feature-Sliced Redux (`feat/chakra-redux`, PR #4):** Refactored client state into feature-sliced Redux modules (`types`, `api`, `slice`, `facade`) and built a custom dark gaming theme in Chakra UI v3 (`#000000`, `#039FBE`, `#F4AF1B`).
+- **Session 6 — Steam Linking (`feat/steam-auth`, PR #5):** Implemented Steam OpenID 2.0 authentication (`/api/steam/auth`, `/callback`, `/unlink`) with server-side verification.
+- **Session 7 — Playtime Sync & D3 Bubble Chart (`feat/steam-activity` & `feat/steam-chart`, PRs #6–#7):** Added daily background playtime snapshots (`PlaytimeSnapshot`), friends-only weekly playtime aggregation, an interactive D3 circle-packing bubble chart with Steam game artwork, and an on-demand squad achievement comparison modal.
+
+### Phase 3: Daily Quizzes & Twitch Chat Arcade
+- **Session 8 — Daily Puzzle & Leaderboards (`feat/daily-challenge`, PR #8):** Added a multi-tab layout, server-verified **Global Daily Sprint** trivia with streaks, Squad & Global leaderboards (with inline **RECRUIT** button), and reusable centered modals (`SquadModal`).
+- **Session 9 — Know Your Squad & UI Remake (`feat/squad-puzzle`, PR #9):** Added personalized **Know Your Squad** quizzes (blurred Steam banners & friend playtime trivia, falling back to public Steam friends), paginated Steam Friends list, sticky gaming `Navbar` with Steam profile avatars, and `HomeHero`.
+- **Session 10 — Twitch Chat Arcade (`feat/puzzle-update`, PR #10):** Added live Twitch chat games via `tmi.js` and Server-Sent Events (SSE):
+  - **Chat Tug-of-War:** Team Select (`!left` / `!right`) followed by a Datamuse-verified category word battle with Pause/Resume, Reset, and Draw support.
+  - **Higher or Lower:** 5-turn Steam All-Time Peak Players duel with streamer pick & per-chatter locked predictions.
+  - **Word Scramble:** Unscrambling Steam game titles with progressive hints and session MVP points.
 
 ## Roadmap
 
-1. **Accounts and friends** — User signup/login and friend/follow requests.
-2. **Steam activity page** — "Sign in through Steam", daily playtime snapshots, and weekly activity visualization for friends.
-3. **Daily challenge** — Daily puzzle/trivia checked on the server, streaks, and a friends leaderboard.
-4. **Watch page** — Manual watch logging and ratings, anime search via the AniList API with caching, and a friends feed.
+1. **Twitch Account Linking & Lifetime Chatter Leaderboards (`feat/twitch-link`, in progress)** — Save linked Twitch channels and persist lifetime chatter MVP points in MongoDB.
+2. **Activity Feed (Tab 5)** — Live feed of squad achievements unlocked, new games played, and daily puzzle streaks.
+3. **Steam Library Game Recommender** — Suggest unplayed, low-hour, or classic games from your own Steam library.
+4. **Later Ideas** — Automated testing, CI/CD, and production deployment.
 
 ## Local Development
 
-1. Copy `server/.env.example` to `server/.env` and set `MONGODB_URI` (ending in `/squadfold`).
+1. Copy `server/.env.example` to `server/.env` and fill in:
+   - `MONGODB_URI` (ending in `/squadfold`)
+   - `JWT_SECRET`
+   - `CLIENT_URL` (`http://localhost:5173`)
+   - `STEAM_API_KEY` (from `https://steamcommunity.com/dev/apikey`)
 2. Install dependencies and start the API server:
    ```bash
    cd server

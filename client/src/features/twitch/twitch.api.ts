@@ -1,5 +1,9 @@
 import { baseApi } from "../../store/api";
-import type { TwitchGameType, TwitchRoomState } from "./twitch.types";
+import type {
+  TwitchGameType,
+  TwitchLeaderboardResponse,
+  TwitchRoomState,
+} from "./twitch.types";
 
 export const twitchApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -30,6 +34,20 @@ export const twitchApi = baseApi.injectEndpoints({
     toggleTwitchPause: builder.mutation<TwitchRoomState, void>({
       query: () => ({ url: "/twitch/game/pause", method: "POST" }),
     }),
+    linkTwitchChannel: builder.mutation<
+      { ok: boolean; twitchChannel: string },
+      { channel: string }
+    >({
+      query: (body) => ({ url: "/twitch/link", method: "PUT", body }),
+      invalidatesTags: ["Auth"],
+    }),
+    unlinkTwitchChannel: builder.mutation<{ ok: boolean }, void>({
+      query: () => ({ url: "/twitch/link", method: "DELETE" }),
+      invalidatesTags: ["Auth"],
+    }),
+    getTwitchLeaderboard: builder.query<TwitchLeaderboardResponse, void>({
+      query: () => "/twitch/leaderboard",
+    }),
   }),
 });
 
@@ -41,4 +59,7 @@ export const {
   usePickHigherLowerMutation,
   useNextHigherLowerTurnMutation,
   useToggleTwitchPauseMutation,
+  useLinkTwitchChannelMutation,
+  useUnlinkTwitchChannelMutation,
+  useGetTwitchLeaderboardQuery,
 } = twitchApi;
