@@ -14,7 +14,8 @@ const router = Router();
 const STEAM_OPENID_URL = "https://steamcommunity.com/openid/login";
 
 function getClientUrl(): string {
-  return (process.env.CLIENT_URL || "http://localhost:5173").replace(/\/$/, "");
+  const raw = process.env.CLIENT_URL || "http://localhost:5173";
+  return raw.split(",")[0].trim().replace(/\/$/, "");
 }
 
 function getServerUrl(): string {
