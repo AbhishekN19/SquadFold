@@ -3,6 +3,7 @@ export interface User {
   username: string;
   email: string;
   steamId: string | null;
+  twitchChannel: string | null;
   steamAvatar: string | null;
 }
 

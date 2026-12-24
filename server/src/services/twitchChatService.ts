@@ -1,6 +1,7 @@
 import type { Response } from "express";
 import tmi from "tmi.js";
 import { PlaytimeSnapshot } from "../models/PlaytimeSnapshot.js";
+import { ChatterScore } from "../models/ChatterScore.js";
 
 export type TwitchGameType = "tug_of_war" | "higher_lower" | "word_scramble";
 
@@ -70,6 +71,8 @@ interface InternalGameExtras {
   usedWords?: Set<string>;
   leftValidWords?: Set<string>;
   rightValidWords?: Set<string>;
+  leftTopic?: string;
+  rightTopic?: string;
   usedAppIds?: Set<number>;
 }
 
@@ -83,98 +86,37 @@ interface StreamRoom {
   mvpScores: Record<string, number>;
   usedHigherLowerAppIds: Set<number>;
   game: (ActiveTwitchGame & InternalGameExtras) | null;
+  lifetimeLeaderboard: { username: string; points: number }[];
   timer?: NodeJS.Timeout;
 }
 
 const rooms = new Map<string, StreamRoom>();
 
 const TUG_CATEGORIES = [
-  {
-    name: "Animals",
-    topic: "animals",
-    fallback: [
-      "dog", "cat", "lion", "tiger", "bear", "wolf", "eagle", "shark", "whale",
-      "zebra", "monkey", "rabbit", "fox", "deer", "owl", "frog", "snake", "horse",
-      "cow", "sheep", "elephant", "giraffe", "penguin", "dolphin", "turtle",
-    ],
-  },
-  {
-    name: "Fruits",
-    topic: "fruit",
-    fallback: [
-      "apple", "banana", "orange", "mango", "grape", "pear", "peach", "plum",
-      "cherry", "melon", "kiwi", "lemon", "lime", "berry", "strawberry",
-      "pineapple", "papaya", "fig", "guava", "coconut", "watermelon", "blueberry",
-    ],
-  },
-  {
-    name: "Countries",
-    topic: "countries",
-    fallback: [
-      "india", "japan", "france", "brazil", "canada", "germany", "italy",
-      "spain", "mexico", "egypt", "china", "korea", "russia", "australia",
-      "norway", "sweden", "peru", "chile", "kenya", "poland", "england", "portugal",
-    ],
-  },
-  {
-    name: "Sports",
-    topic: "sports",
-    fallback: [
-      "soccer", "football", "basketball", "tennis", "cricket", "baseball",
-      "hockey", "golf", "boxing", "rugby", "swimming", "cycling", "running",
-      "volleyball", "badminton", "skiing", "surfing", "skating", "archery", "fencing",
-    ],
-  },
-  {
-    name: "Space",
-    topic: "space",
-    fallback: [
-      "star", "planet", "moon", "sun", "mars", "jupiter", "saturn", "venus",
-      "galaxy", "nebula", "comet", "asteroid", "orbit", "rocket", "astronaut",
-      "meteor", "cosmos", "eclipse", "gravity", "telescope", "mercury", "pluto",
-    ],
-  },
-  {
-    name: "Music",
-    topic: "music",
-    fallback: [
-      "guitar", "piano", "drums", "violin", "flute", "trumpet", "bass", "song",
-      "melody", "rhythm", "chord", "beat", "album", "concert", "singer", "band",
-      "tempo", "harmony", "jazz", "rock", "opera", "choir", "synth",
-    ],
-  },
-  {
-    name: "Food",
-    topic: "food",
-    fallback: [
-      "pizza", "burger", "pasta", "sushi", "taco", "bread", "cheese", "rice",
-      "steak", "salad", "soup", "cake", "cookie", "noodles", "curry",
-      "sandwich", "bacon", "egg", "butter", "chicken", "pancake", "waffle",
-    ],
-  },
-  {
-    name: "Colors",
-    topic: "colors",
-    fallback: [
-      "red", "blue", "green", "yellow", "black", "white", "orange", "purple",
-      "pink", "brown", "gray", "cyan", "gold", "silver", "violet", "indigo",
-      "teal", "maroon", "beige", "navy", "crimson", "magenta", "turquoise",
-    ],
-  },
+  { name: "Animals", topic: "animals" },
+  { name: "Fruits", topic: "fruit" },
+  { name: "Countries", topic: "countries" },
+  { name: "Sports", topic: "sports" },
+  { name: "Space", topic: "space" },
+  { name: "Music", topic: "music" },
+  { name: "Food", topic: "food" },
+  { name: "Colors", topic: "colors" },
+  { name: "Vehicles", topic: "vehicles" },
+  { name: "Weather", topic: "weather" },
+  { name: "Clothing", topic: "clothing" },
+  { name: "Drinks", topic: "drinks" },
 ];
 
-async function fetchCategoryWords(
-  topic: string,
-  fallback: string[],
-): Promise<Set<string>> {
-  const words = new Set<string>(fallback);
+async function fetchCategoryWords(topic: string): Promise<Set<string>> {
+  const words = new Set<string>();
   try {
-    const [topicRes, mlRes] = await Promise.all([
+    const [topicRes, mlRes, spcRes] = await Promise.all([
       fetch(`https://api.datamuse.com/words?topics=${topic}&max=1000`),
       fetch(`https://api.datamuse.com/words?ml=${topic}&max=500`),
+      fetch(`https://api.datamuse.com/words?rel_spc=${topic}&max=500`),
     ]);
 
-    for (const res of [topicRes, mlRes]) {
+    for (const res of [topicRes, mlRes, spcRes]) {
       if (!res.ok) continue;
       const items = (await res.json()) as { word?: string }[];
       for (const item of items) {
@@ -184,10 +126,23 @@ async function fetchCategoryWords(
         }
       }
     }
-  } catch {
-    // Fallback words remain available
+  } catch (err) {
+    console.warn(`Datamuse fetch failed for topic "${topic}":`, err);
   }
   return words;
+}
+
+async function verifyWordOnline(word: string, topic: string): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `https://api.datamuse.com/words?sp=${encodeURIComponent(word)}&topics=${encodeURIComponent(topic)}&max=5`,
+    );
+    if (!res.ok) return false;
+    const items = (await res.json()) as { word?: string }[];
+    return items.some((item) => item.word?.toLowerCase() === word);
+  } catch {
+    return false;
+  }
 }
 
 const FALLBACK_SCRAMBLE_WORDS = [
@@ -206,37 +161,192 @@ const FALLBACK_SCRAMBLE_WORDS = [
 ];
 
 const ALL_TIME_PEAK_GAMES: HigherLowerGameItem[] = [
-  { appId: 578080, name: "PUBG: BATTLEGROUNDS", value: 3257248, label: "all-time peak players" },
-  { appId: 2358720, name: "Black Myth: Wukong", value: 2415714, label: "all-time peak players" },
-  { appId: 1623730, name: "Palworld", value: 2101867, label: "all-time peak players" },
-  { appId: 730, name: "Counter-Strike 2", value: 1818773, label: "all-time peak players" },
-  { appId: 2246340, name: "Monster Hunter Wilds", value: 1384608, label: "all-time peak players" },
-  { appId: 1599340, name: "Lost Ark", value: 1325305, label: "all-time peak players" },
-  { appId: 570, name: "Dota 2", value: 1295114, label: "all-time peak players" },
-  { appId: 1091500, name: "Cyberpunk 2077", value: 1054388, label: "all-time peak players" },
-  { appId: 1245620, name: "Elden Ring", value: 953426, label: "all-time peak players" },
-  { appId: 1063730, name: "New World: Aeternum", value: 913634, label: "all-time peak players" },
-  { appId: 990080, name: "Hogwarts Legacy", value: 879308, label: "all-time peak players" },
-  { appId: 1086940, name: "Baldur's Gate 3", value: 875343, label: "all-time peak players" },
-  { appId: 1568590, name: "Goose Goose Duck", value: 702845, label: "all-time peak players" },
-  { appId: 1172470, name: "Apex Legends", value: 624473, label: "all-time peak players" },
-  { appId: 892970, name: "Valheim", value: 502387, label: "all-time peak players" },
-  { appId: 105600, name: "Terraria", value: 489886, label: "all-time peak players" },
-  { appId: 377160, name: "Fallout 4", value: 472962, label: "all-time peak players" },
-  { appId: 553850, name: "HELLDIVERS 2", value: 458709, label: "all-time peak players" },
-  { appId: 945360, name: "Among Us", value: 447476, label: "all-time peak players" },
-  { appId: 271590, name: "Grand Theft Auto V", value: 364548, label: "all-time peak players" },
-  { appId: 582010, name: "Monster Hunter: World", value: 334684, label: "all-time peak players" },
-  { appId: 1085660, name: "Destiny 2", value: 316750, label: "all-time peak players" },
-  { appId: 440, name: "Team Fortress 2", value: 253997, label: "all-time peak players" },
-  { appId: 252490, name: "Rust", value: 245243, label: "all-time peak players" },
-  { appId: 413150, name: "Stardew Valley", value: 236614, label: "all-time peak players" },
-  { appId: 238960, name: "Path of Exile", value: 229337, label: "all-time peak players" },
-  { appId: 359550, name: "Tom Clancy's Rainbow Six Siege", value: 201933, label: "all-time peak players" },
-  { appId: 230410, name: "Warframe", value: 189837, label: "all-time peak players" },
-  { appId: 252950, name: "Rocket League", value: 147632, label: "all-time peak players" },
-  { appId: 367520, name: "Hollow Knight", value: 72916, label: "all-time peak players" },
-  { appId: 1145360, name: "Hades", value: 54240, label: "all-time peak players" },
+  {
+    appId: 578080,
+    name: "PUBG: BATTLEGROUNDS",
+    value: 3257248,
+    label: "all-time peak players",
+  },
+  {
+    appId: 2358720,
+    name: "Black Myth: Wukong",
+    value: 2415714,
+    label: "all-time peak players",
+  },
+  {
+    appId: 1623730,
+    name: "Palworld",
+    value: 2101867,
+    label: "all-time peak players",
+  },
+  {
+    appId: 730,
+    name: "Counter-Strike 2",
+    value: 1818773,
+    label: "all-time peak players",
+  },
+  {
+    appId: 2246340,
+    name: "Monster Hunter Wilds",
+    value: 1384608,
+    label: "all-time peak players",
+  },
+  {
+    appId: 1599340,
+    name: "Lost Ark",
+    value: 1325305,
+    label: "all-time peak players",
+  },
+  {
+    appId: 570,
+    name: "Dota 2",
+    value: 1295114,
+    label: "all-time peak players",
+  },
+  {
+    appId: 1091500,
+    name: "Cyberpunk 2077",
+    value: 1054388,
+    label: "all-time peak players",
+  },
+  {
+    appId: 1245620,
+    name: "Elden Ring",
+    value: 953426,
+    label: "all-time peak players",
+  },
+  {
+    appId: 1063730,
+    name: "New World: Aeternum",
+    value: 913634,
+    label: "all-time peak players",
+  },
+  {
+    appId: 990080,
+    name: "Hogwarts Legacy",
+    value: 879308,
+    label: "all-time peak players",
+  },
+  {
+    appId: 1086940,
+    name: "Baldur's Gate 3",
+    value: 875343,
+    label: "all-time peak players",
+  },
+  {
+    appId: 1568590,
+    name: "Goose Goose Duck",
+    value: 702845,
+    label: "all-time peak players",
+  },
+  {
+    appId: 1172470,
+    name: "Apex Legends",
+    value: 624473,
+    label: "all-time peak players",
+  },
+  {
+    appId: 892970,
+    name: "Valheim",
+    value: 502387,
+    label: "all-time peak players",
+  },
+  {
+    appId: 105600,
+    name: "Terraria",
+    value: 489886,
+    label: "all-time peak players",
+  },
+  {
+    appId: 377160,
+    name: "Fallout 4",
+    value: 472962,
+    label: "all-time peak players",
+  },
+  {
+    appId: 553850,
+    name: "HELLDIVERS 2",
+    value: 458709,
+    label: "all-time peak players",
+  },
+  {
+    appId: 945360,
+    name: "Among Us",
+    value: 447476,
+    label: "all-time peak players",
+  },
+  {
+    appId: 271590,
+    name: "Grand Theft Auto V",
+    value: 364548,
+    label: "all-time peak players",
+  },
+  {
+    appId: 582010,
+    name: "Monster Hunter: World",
+    value: 334684,
+    label: "all-time peak players",
+  },
+  {
+    appId: 1085660,
+    name: "Destiny 2",
+    value: 316750,
+    label: "all-time peak players",
+  },
+  {
+    appId: 440,
+    name: "Team Fortress 2",
+    value: 253997,
+    label: "all-time peak players",
+  },
+  {
+    appId: 252490,
+    name: "Rust",
+    value: 245243,
+    label: "all-time peak players",
+  },
+  {
+    appId: 413150,
+    name: "Stardew Valley",
+    value: 236614,
+    label: "all-time peak players",
+  },
+  {
+    appId: 238960,
+    name: "Path of Exile",
+    value: 229337,
+    label: "all-time peak players",
+  },
+  {
+    appId: 359550,
+    name: "Tom Clancy's Rainbow Six Siege",
+    value: 201933,
+    label: "all-time peak players",
+  },
+  {
+    appId: 230410,
+    name: "Warframe",
+    value: 189837,
+    label: "all-time peak players",
+  },
+  {
+    appId: 252950,
+    name: "Rocket League",
+    value: 147632,
+    label: "all-time peak players",
+  },
+  {
+    appId: 367520,
+    name: "Hollow Knight",
+    value: 72916,
+    label: "all-time peak players",
+  },
+  {
+    appId: 1145360,
+    name: "Hades",
+    value: 54240,
+    label: "all-time peak players",
+  },
 ];
 
 let cachedFeaturedApps: {
@@ -339,6 +449,7 @@ function serializeRoom(room: StreamRoom | undefined) {
       channel: null,
       recentChat: [],
       mvpLeaderboard: [],
+      lifetimeLeaderboard: [],
       game: null,
     };
   }
@@ -411,6 +522,7 @@ function serializeRoom(room: StreamRoom | undefined) {
     channel: room.channel,
     recentChat: room.recentChat,
     mvpLeaderboard,
+    lifetimeLeaderboard: room.lifetimeLeaderboard,
     game: publicGame,
   };
 }
@@ -458,10 +570,7 @@ function buildHint(word: string, revealedCount: number): string {
     .join(" ");
 }
 
-function resolveHigherLowerTurn(
-  room: StreamRoom,
-  choice: "higher" | "lower",
-) {
+function resolveHigherLowerTurn(room: StreamRoom, choice: "higher" | "lower") {
   const g = room.game;
   if (!g || g.type !== "higher_lower" || g.phase !== "picking") return;
 
@@ -480,7 +589,7 @@ function resolveHigherLowerTurn(
   for (const [chatter, vote] of g.voters?.entries() ?? []) {
     if (vote === actual) {
       correctChatters.push(chatter);
-      room.mvpScores[chatter] = (room.mvpScores[chatter] ?? 0) + 25;
+      void awardChatterPoints(room, chatter, 25);
     } else {
       wrongChatters.push(chatter);
     }
@@ -549,12 +658,13 @@ function handleChatMessage(
     ) {
       const team = game.teams.get(username);
       if (team && /^[a-z]{2,25}$/.test(lower) && !game.usedWords.has(lower)) {
-        const isValid =
-          team === "left"
-            ? game.leftValidWords.has(lower)
-            : game.rightValidWords.has(lower);
-        if (isValid) {
-          game.usedWords.add(lower);
+        const validSet =
+          team === "left" ? game.leftValidWords : game.rightValidWords;
+        const topic = team === "left" ? game.leftTopic : game.rightTopic;
+
+        const scoreWord = () => {
+          if (game.usedWords?.has(lower) || game.phase !== "playing") return;
+          game.usedWords?.add(lower);
           if (team === "left") {
             game.leftScore++;
             game.leftWords = [lower, ...game.leftWords].slice(0, 12);
@@ -566,7 +676,19 @@ function handleChatMessage(
             -100,
             Math.min(100, (game.rightScore - game.leftScore) * 10),
           );
-          room.mvpScores[username] = (room.mvpScores[username] ?? 0) + 10;
+          void awardChatterPoints(room, username, 10);
+        };
+
+        if (validSet.has(lower)) {
+          scoreWord();
+        } else if (topic) {
+          void verifyWordOnline(lower, topic).then((ok) => {
+            if (ok) {
+              validSet.add(lower);
+              scoreWord();
+              broadcast(room);
+            }
+          });
         }
       }
     }
@@ -595,7 +717,7 @@ function handleChatMessage(
     if (lower === game.secretAnswer.toLowerCase()) {
       game.status = "finished";
       game.winner = username;
-      room.mvpScores[username] = (room.mvpScores[username] ?? 0) + 100;
+      void awardChatterPoints(room, username, 100);
       stopTimer(room);
     }
   }
@@ -638,6 +760,7 @@ export async function connectTwitchChannel(userId: string, rawChannel: string) {
     recentChat: [],
     mvpScores: {},
     usedHigherLowerAppIds: new Set(),
+    lifetimeLeaderboard: await getChannelLifetimeLeaderboard(channel),
     game: null,
   };
 
@@ -656,7 +779,37 @@ export async function connectTwitchChannel(userId: string, rawChannel: string) {
   broadcast(room);
   return serializeRoom(room);
 }
+export async function getChannelLifetimeLeaderboard(channel: string) {
+  const docs = await ChatterScore.find({ channel: channel.toLowerCase() })
+    .sort({ points: -1 })
+    .limit(10)
+    .lean();
+  return docs.map((d) => ({
+    username: d.chatterUsername,
+    points: d.points,
+  }));
+}
 
+async function awardChatterPoints(
+  room: StreamRoom,
+  username: string,
+  delta: number,
+) {
+  room.mvpScores[username] = (room.mvpScores[username] ?? 0) + delta;
+  try {
+    await ChatterScore.findOneAndUpdate(
+      { channel: room.channel, chatterUsername: username },
+      { $inc: { points: delta } },
+      { upsert: true, returnDocument: "after" },
+    );
+    room.lifetimeLeaderboard = await getChannelLifetimeLeaderboard(
+      room.channel,
+    );
+    broadcast(room);
+  } catch (err) {
+    console.error("Failed to persist chatter points:", err);
+  }
+}
 export async function disconnectTwitchChannel(userId: string) {
   const existing = rooms.get(userId);
   if (!existing) return;
@@ -694,8 +847,8 @@ export async function startTwitchGame(
     const cat2 = TUG_CATEGORIES[idx2];
 
     const [leftValidWords, rightValidWords] = await Promise.all([
-      fetchCategoryWords(cat1.topic, cat1.fallback),
-      fetchCategoryWords(cat2.topic, cat2.fallback),
+      fetchCategoryWords(cat1.topic),
+      fetchCategoryWords(cat2.topic),
     ]);
 
     room.game = {
@@ -718,6 +871,8 @@ export async function startTwitchGame(
       usedWords: new Set(),
       leftValidWords,
       rightValidWords,
+      leftTopic: cat1.topic,
+      rightTopic: cat2.topic,
     };
 
     room.timer = setInterval(() => {
@@ -804,10 +959,7 @@ export async function startTwitchGame(
   return serializeRoom(room);
 }
 
-export function pickHigherLower(
-  userId: string,
-  choice: "higher" | "lower",
-) {
+export function pickHigherLower(userId: string, choice: "higher" | "lower") {
   const room = rooms.get(userId);
   if (!room || !room.game || room.game.type !== "higher_lower") {
     throw new Error("No active Higher or Lower game");

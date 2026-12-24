@@ -11,7 +11,8 @@ import {
   toggleTugPause,
   type TwitchGameType,
 } from "../services/twitchChatService.js";
-
+import { User } from "../models/User.js";
+import { getChannelLifetimeLeaderboard } from "../services/twitchChatService.js";
 const router = Router();
 router.use(requireAuth);
 
@@ -114,5 +115,46 @@ router.post("/game/stop", (req: AuthRequest, res) => {
   const state = stopTwitchGame(req.userId!);
   res.json(state);
 });
+router.put("/link", async (req: AuthRequest, res) => {
+  const raw = req.body?.channel;
+  if (!raw || typeof raw !== "string") {
+    res.status(400).json({ error: "Twitch channel name is required" });
+    return;
+  }
 
+  const channel = raw.trim().toLowerCase().replace(/^#/, "");
+  if (!channel) {
+    res.status(400).json({ error: "Twitch channel name is required" });
+    return;
+  }
+
+  await User.findByIdAndUpdate(req.userId, { twitchChannel: channel });
+  res.json({ ok: true, twitchChannel: channel });
+});
+
+router.delete("/link", async (req: AuthRequest, res) => {
+  await User.findByIdAndUpdate(req.userId, { $unset: { twitchChannel: 1 } });
+  res.json({ ok: true });
+});
+
+router.get("/leaderboard", async (req: AuthRequest, res) => {
+  const queryChannel =
+    typeof req.query.channel === "string"
+      ? req.query.channel.trim().toLowerCase().replace(/^#/, "")
+      : "";
+
+  let channel = queryChannel;
+  if (!channel) {
+    const user = await User.findById(req.userId).select("twitchChannel").lean();
+    channel = user?.twitchChannel ?? "";
+  }
+
+  if (!channel) {
+    res.json({ channel: null, leaderboard: [] });
+    return;
+  }
+
+  const leaderboard = await getChannelLifetimeLeaderboard(channel);
+  res.json({ channel, leaderboard });
+});
 export default router;

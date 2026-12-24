@@ -36,6 +36,11 @@ const userSchema = new Schema(
     steamAvatar: {
       type: String,
     },
+    twitchChannel: {
+      type: String,
+      trim: true,
+      lowercase: true,
+    },
   },
   { timestamps: true },
 );

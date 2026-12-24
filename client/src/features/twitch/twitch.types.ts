@@ -63,6 +63,12 @@ export interface TwitchRoomState {
   connected: boolean;
   channel: string | null;
   recentChat: ChatMessageItem[];
+  lifetimeLeaderboard: { username: string; points: number }[];
   mvpLeaderboard: { username: string; points: number }[];
   game: ActiveTwitchGame | null;
+}
+
+export interface TwitchLeaderboardResponse {
+  channel: string | null;
+  leaderboard: { username: string; points: number }[];
 }
