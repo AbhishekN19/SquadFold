@@ -42,12 +42,14 @@ Status: **Active development** (Sessions 1–10 merged to `main`; currently buil
   - **Higher or Lower:** 5-turn Steam All-Time Peak Players duel with streamer pick & per-chatter locked predictions.
   - **Word Scramble:** Unscrambling Steam game titles with progressive hints and session MVP points.
 
-## Roadmap
+## Roadmap & To-Do List
 
-1. **Twitch Account Linking & Lifetime Chatter Leaderboards (`feat/twitch-link`, in progress)** — Save linked Twitch channels and persist lifetime chatter MVP points in MongoDB.
-2. **Activity Feed (Tab 5)** — Live feed of squad achievements unlocked, new games played, and daily puzzle streaks.
-3. **Steam Library Game Recommender** — Suggest unplayed, low-hour, or classic games from your own Steam library.
-4. **Later Ideas** — Automated testing, CI/CD, and production deployment.
+1. **Interactive Feature Tutorial (To-Do)** — Guided walkthrough explaining what each tab, quiz mode, and tool does for new visitors.
+2. **Deep Twitch Integration & Channel Points (To-Do)** — Full Twitch OAuth account linking and Channel Points redemptions/triggers for Twitch Chat Arcade games.
+3. **Guest Mode & Quick-Connect Actions (`feat/QoLUpdate`, in progress)** — Allow exploring SquadFold and playing a guest trivia sprint without logging in, plus direct Steam/Twitch connect actions on the Home screen.
+4. **Steam Library Game Recommender (`v1.1.0`, shipped)** — Suggest unplayed, low-hour, or classic revisit games from your own Steam library.
+5. **Live Steam Higher/Lower (`v1.1.0`, shipped)** — Dynamic live concurrent player pool from Steam without the 10k minimum cap.
+6. **Activity Feed (Tab 5, planned)** — Live feed of squad achievements unlocked, new games played, and daily puzzle streaks.
 
 ## Local Development
 
