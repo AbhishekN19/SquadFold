@@ -45,11 +45,23 @@ router.post("/signup", async (req, res) => {
   const trimmedUsername = String(username).trim();
   const normalizedUsername = trimmedUsername.toLowerCase();
 
+  if (trimmedUsername.length < 3 || trimmedUsername.length > 24) {
+    res
+      .status(400)
+      .json({ error: "Username must be between 3 and 24 characters" });
+    return;
+  }
+
+  const escapedUsername = trimmedUsername.replace(
+    /[.*+?^${}()|[\]\\]/g,
+    "\\$&",
+  );
+
   const existing = await User.findOne({
     $or: [
       { email: normalizedEmail },
       { usernameLower: normalizedUsername },
-      { username: trimmedUsername },
+      { username: new RegExp(`^${escapedUsername}$`, "i") },
     ],
   });
   if (existing) {
@@ -58,24 +70,37 @@ router.post("/signup", async (req, res) => {
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
-  const user = await User.create({
-    username: trimmedUsername,
-    usernameLower: normalizedUsername,
-    email: normalizedEmail,
-    passwordHash,
-  });
+  try {
+    const user = await User.create({
+      username: trimmedUsername,
+      usernameLower: normalizedUsername,
+      email: normalizedEmail,
+      passwordHash,
+    });
 
-  setAuthCookie(res, user.id);
-  res.json({
-    user: {
-      id: user.id,
-      username: user.username,
-      email: user.email,
-      twitchChannel: user.twitchChannel ?? null,
-      steamId: user.steamId ?? null,
-      steamAvatar: user.steamAvatar ?? null,
-    },
-  });
+    setAuthCookie(res, user.id);
+    res.json({
+      user: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        twitchChannel: user.twitchChannel ?? null,
+        steamId: user.steamId ?? null,
+        steamAvatar: user.steamAvatar ?? null,
+      },
+    });
+  } catch (err: unknown) {
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      (err as { code?: number }).code === 11000
+    ) {
+      res.status(409).json({ error: "Username or email already in use" });
+      return;
+    }
+    throw err;
+  }
 });
 
 router.post("/login", async (req, res) => {
