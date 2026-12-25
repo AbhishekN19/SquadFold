@@ -10,6 +10,7 @@ import {
   VStack,
 } from "@chakra-ui/react";
 import { useState } from "react";
+import { useAuth } from "../features/auth";
 import { useChallenge } from "../features/challenge";
 import { useFriends } from "../features/friends";
 import { useSteam } from "../features/steam";
@@ -19,18 +20,25 @@ import {
   primaryButtonProps,
   squadCardProps,
 } from "../theme";
-import type { NavTab } from "./Navbar";
+import type { NavTab, QuizMode } from "./Navbar";
 
 const FALLBACK_APP_IDS = [230410, 1245620, 730, 367520, 1145360];
 
 interface HomeHeroProps {
   onNavigate: (tab: NavTab) => void;
+  onSelectQuiz: (mode: QuizMode) => void;
+  onOpenAuth: (mode: "login" | "signup") => void;
 }
 
-export default function HomeHero({ onNavigate }: HomeHeroProps) {
+export default function HomeHero({
+  onNavigate,
+  onSelectQuiz,
+  onOpenAuth,
+}: HomeHeroProps) {
+  const { user } = useAuth();
   const { challenge } = useChallenge();
   const { friends } = useFriends();
-  const { isLinked, squadActivity } = useSteam();
+  const { isLinked, linkSteam, squadActivity } = useSteam();
 
   const [fallbackAppId] = useState(
     () => FALLBACK_APP_IDS[Math.floor(Math.random() * FALLBACK_APP_IDS.length)],
@@ -148,6 +156,34 @@ export default function HomeHero({ onNavigate }: HomeHeroProps) {
             <Button
               {...primaryButtonProps}
               size="md"
+              onClick={() => {
+                if (!user) onOpenAuth("login");
+                else if (isLinked) onNavigate("activity");
+                else linkSteam();
+              }}
+            >
+              {user && isLinked ? "STEAM LINKED ✓" : "LINK STEAM"}
+            </Button>
+            <Button
+              {...outlineButtonProps}
+              size="md"
+              borderColor="rgba(168, 85, 247, 0.55)"
+              color="#D8B4FE"
+              _hover={{
+                bg: "rgba(168, 85, 247, 0.14)",
+                borderColor: "#A855F7",
+                color: "#F3E8FF",
+              }}
+              onClick={() => {
+                if (!user) onOpenAuth("login");
+                else onSelectQuiz("twitch");
+              }}
+            >
+              CONNECT TWITCH
+            </Button>
+            <Button
+              {...outlineButtonProps}
+              size="md"
               onClick={() => onNavigate("activity")}
             >
               MY ACTIVITY
@@ -164,49 +200,77 @@ export default function HomeHero({ onNavigate }: HomeHeroProps) {
       </Box>
 
       <SimpleGrid columns={{ base: 1, sm: 3 }} gap={4}>
-        <Box {...squadCardProps} p={5}>
+        <Box
+          {...squadCardProps}
+          p={5}
+          cursor="pointer"
+          _hover={{ borderColor: "brand.gold" }}
+          onClick={() => onNavigate("quiz")}
+        >
           <Text fontSize="xs" color="brand.muted" letterSpacing="0.08em">
-            DAILY STREAK
+            {user ? "DAILY STREAK" : "GUEST TRIVIA"}
           </Text>
           <Heading size="xl" color="brand.gold" mt={1}>
-            🔥 {challenge?.streak ?? 0} DAYS
+            {user ? `🔥 ${challenge?.streak ?? 0} DAYS` : "PLAY NOW"}
           </Heading>
           <Text fontSize="xs" color="brand.muted" mt={1}>
-            {challenge?.submission
-              ? "Today's sprint completed!"
-              : "Today's sprint is waiting"}
+            {user
+              ? challenge?.submission
+                ? "Today's sprint completed!"
+                : "Today's sprint is waiting →"
+              : "Try 3 gaming trivia questions without logging in →"}
           </Text>
         </Box>
 
-        <Box {...squadCardProps} p={5}>
+        <Box
+          {...squadCardProps}
+          p={5}
+          cursor="pointer"
+          _hover={{ borderColor: "brand.cyan" }}
+          onClick={() => (user ? onNavigate("friends") : onOpenAuth("signup"))}
+        >
           <Text fontSize="xs" color="brand.muted" letterSpacing="0.08em">
             ACTIVE SQUAD
           </Text>
           <Heading size="xl" color="brand.cyan" mt={1}>
-            {friends.length} FRIENDS
+            {user ? `${friends.length} FRIENDS` : "BUILD SQUAD"}
           </Heading>
           <Text fontSize="xs" color="brand.muted" mt={1}>
-            {friends.length >= 2
-              ? "Squad Quiz unlocked!"
-              : "Add 2+ friends to unlock Squad Quiz"}
+            {user
+              ? friends.length >= 2
+                ? "Squad Quiz unlocked! →"
+                : "Add 2+ friends to unlock Squad Quiz →"
+              : "Sign up free to add friends & compare stats →"}
           </Text>
         </Box>
 
-        <Box {...squadCardProps} p={5}>
+        <Box
+          {...squadCardProps}
+          p={5}
+          cursor="pointer"
+          _hover={{ borderColor: "brand.cyan" }}
+          onClick={() => {
+            if (!user) onOpenAuth("login");
+            else if (isLinked) onNavigate("activity");
+            else linkSteam();
+          }}
+        >
           <Text fontSize="xs" color="brand.muted" letterSpacing="0.08em">
             STEAM STATUS
           </Text>
           <Heading
             size="xl"
-            color={isLinked ? "brand.cyan" : "brand.muted"}
+            color={user && isLinked ? "brand.cyan" : "brand.muted"}
             mt={1}
           >
-            {isLinked ? "LINKED" : "UNLINKED"}
+            {user && isLinked ? "LINKED" : "UNLINKED"}
           </Heading>
           <Text fontSize="xs" color="brand.muted" mt={1}>
-            {isLinked
-              ? "Playtime & achievements ready"
-              : "Link Steam from your top-right profile"}
+            {user
+              ? isLinked
+                ? "Playtime, achievements & recommender ready →"
+                : "Click to link your Steam account →"
+              : "Sign in to link Steam & get library picks →"}
           </Text>
         </Box>
       </SimpleGrid>
