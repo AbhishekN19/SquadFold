@@ -407,4 +407,170 @@ router.get("/friends", requireAuth, async (req: AuthRequest, res) => {
   });
 });
 
+interface OwnedSteamGameRaw {
+  appid: number;
+  name?: string;
+  playtime_forever?: number;
+  playtime_2weeks?: number;
+}
+
+router.get("/recommend", requireAuth, async (req: AuthRequest, res) => {
+  const user = await User.findById(req.userId).lean();
+  if (!user?.steamId) {
+    res.status(400).json({ error: "Link your Steam account first" });
+    return;
+  }
+
+  const apiKey = process.env.STEAM_API_KEY;
+  if (!apiKey) {
+    res.status(500).json({ error: "STEAM_API_KEY is not configured" });
+    return;
+  }
+
+  const mode = req.query.mode === "revisit" ? "revisit" : "unplayed";
+  const maxHours = Math.max(0, Number(req.query.maxHours ?? 0) || 0);
+  const minHours = Math.max(0, Number(req.query.minHours ?? 5) || 0);
+  const excludeRaw = String(req.query.excludeAppIds ?? "");
+  const excluded = new Set(
+    excludeRaw
+      .split(",")
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isFinite(n) && n > 0),
+  );
+
+  try {
+    const url = new URL(
+      "https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/",
+    );
+    url.searchParams.set("key", apiKey);
+    url.searchParams.set("steamid", user.steamId);
+    url.searchParams.set("include_appinfo", "true");
+    url.searchParams.set("include_played_free_games", "true");
+    url.searchParams.set("format", "json");
+
+    const steamRes = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!steamRes.ok) {
+      res.status(502).json({ error: `Steam API returned ${steamRes.status}` });
+      return;
+    }
+
+    const data = (await steamRes.json()) as {
+      response?: { game_count?: number; games?: OwnedSteamGameRaw[] };
+    };
+    const response = data.response ?? {};
+    const privacyRestricted = Object.keys(response).length === 0;
+
+    if (privacyRestricted) {
+      res.json({
+        mode,
+        privacyRestricted: true,
+        totalLibraryCount: 0,
+        matchingCount: 0,
+        recommendations: [],
+      });
+      return;
+    }
+
+    const allGames = response.games ?? [];
+    let filtered: OwnedSteamGameRaw[] = [];
+
+    if (mode === "unplayed") {
+      const maxMinutes = maxHours * 60;
+      filtered = allGames.filter(
+        (g) => (g.playtime_forever ?? 0) <= maxMinutes,
+      );
+    } else {
+      const minMinutes = minHours * 60;
+      const eligible = allGames.filter(
+        (g) => (g.playtime_forever ?? 0) >= minMinutes,
+      );
+      const dormant = eligible.filter((g) => (g.playtime_2weeks ?? 0) === 0);
+      filtered = dormant.length > 0 ? dormant : eligible;
+    }
+
+    if (filtered.length === 0) {
+      res.json({
+        mode,
+        privacyRestricted: false,
+        totalLibraryCount: allGames.length,
+        matchingCount: 0,
+        recommendations: [],
+      });
+      return;
+    }
+
+    let pool = filtered.filter((g) => !excluded.has(g.appid));
+    if (pool.length === 0) {
+      pool = filtered;
+    }
+
+    const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 4);
+
+    let primaryDetails: {
+      genres: string[];
+      shortDescription: string | null;
+      metacritic: number | null;
+    } = { genres: [], shortDescription: null, metacritic: null };
+
+    const primary = shuffled[0];
+    if (primary) {
+      try {
+        const detailsRes = await fetch(
+          `https://store.steampowered.com/api/appdetails?appids=${primary.appid}&l=en`,
+          { signal: AbortSignal.timeout(4000) },
+        );
+        if (detailsRes.ok) {
+          const detailsJson = (await detailsRes.json()) as Record<
+            string,
+            {
+              success?: boolean;
+              data?: {
+                short_description?: string;
+                genres?: { description?: string }[];
+                metacritic?: { score?: number };
+              };
+            }
+          >;
+          const info = detailsJson[String(primary.appid)];
+          if (info?.success && info.data) {
+            primaryDetails = {
+              genres: (info.data.genres ?? [])
+                .map((g) => g.description)
+                .filter((x): x is string => Boolean(x))
+                .slice(0, 4),
+              shortDescription: info.data.short_description ?? null,
+              metacritic: info.data.metacritic?.score ?? null,
+            };
+          }
+        }
+      } catch {
+        // Store enrichment is optional
+      }
+    }
+
+    const recommendations = shuffled.map((g, index) => ({
+      appId: g.appid,
+      name: g.name ?? `App ${g.appid}`,
+      playtimeMinutes: g.playtime_forever ?? 0,
+      playtime2WeeksMinutes: g.playtime_2weeks ?? 0,
+      headerImage: `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg`,
+      storeUrl: `https://store.steampowered.com/app/${g.appid}`,
+      genres: index === 0 ? primaryDetails.genres : [],
+      shortDescription: index === 0 ? primaryDetails.shortDescription : null,
+      metacritic: index === 0 ? primaryDetails.metacritic : null,
+    }));
+
+    res.json({
+      mode,
+      privacyRestricted: false,
+      totalLibraryCount: allGames.length,
+      matchingCount: filtered.length,
+      recommendations,
+    });
+  } catch (err) {
+    console.error("Steam recommend failed:", err);
+    res.status(500).json({ error: "Failed to recommend a game from Steam" });
+  }
+});
+
 export default router;

@@ -62,3 +62,25 @@ export interface SteamFriendsResponse {
   totalPages: number;
   privacyRestricted: boolean;
 }
+
+export type RecommendMode = "unplayed" | "revisit";
+
+export interface RecommendedGame {
+  appId: number;
+  name: string;
+  playtimeMinutes: number;
+  playtime2WeeksMinutes: number;
+  headerImage: string;
+  storeUrl: string;
+  genres: string[];
+  shortDescription: string | null;
+  metacritic: number | null;
+}
+
+export interface SteamRecommendResponse {
+  mode: RecommendMode;
+  privacyRestricted: boolean;
+  totalLibraryCount: number;
+  matchingCount: number;
+  recommendations: RecommendedGame[];
+}
