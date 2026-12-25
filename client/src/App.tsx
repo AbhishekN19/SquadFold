@@ -1,11 +1,9 @@
 import {
   Box,
-  Center,
   Container,
   Grid,
   GridItem,
   Heading,
-  Spinner,
   Text,
   VStack,
 } from "@chakra-ui/react";
@@ -55,7 +53,7 @@ function AmbientBackdrop() {
 }
 
 export default function App() {
-  const { user, isLoading } = useAuth();
+  const { user } = useAuth();
 
   const [activeTab, setActiveTab] = useState<NavTab>("home");
   const [quizMode, setQuizMode] = useState<QuizMode>("global");
@@ -72,20 +70,6 @@ export default function App() {
   function handleSelectQuiz(nextQuiz: QuizMode) {
     setQuizMode(nextQuiz);
     setActiveTab("quiz");
-  }
-
-  if (isLoading) {
-    return (
-      <Center minH="100vh" bg="brand.void">
-        <AmbientBackdrop />
-        <VStack gap={3}>
-          <Spinner size="lg" color="brand.cyan" />
-          <Text color="brand.muted" fontSize="sm" letterSpacing="0.08em">
-            LOADING LOBBY...
-          </Text>
-        </VStack>
-      </Center>
-    );
   }
 
   return (

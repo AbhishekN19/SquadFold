@@ -65,6 +65,7 @@ export default function HomeHero({
         <Image
           src={bgImageUrl}
           onError={(e) => {
+            e.currentTarget.onerror = null;
             e.currentTarget.src = fallbackHeaderUrl;
           }}
           alt=""
