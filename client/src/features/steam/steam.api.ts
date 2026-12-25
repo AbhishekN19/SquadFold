@@ -1,8 +1,10 @@
 import { baseApi } from "../../store/api";
 import type {
   GameAchievementsResponse,
+  RecommendMode,
   SteamActivityResponse,
   SteamFriendsResponse,
+  SteamRecommendResponse,
 } from "./steam.types";
 
 export const steamApi = baseApi.injectEndpoints({
@@ -30,6 +32,27 @@ export const steamApi = baseApi.injectEndpoints({
         `/steam/friends?page=${page}&limit=${limit}`,
       providesTags: ["SteamActivity"],
     }),
+    recommendSteamGame: builder.query<
+      SteamRecommendResponse,
+      {
+        mode: RecommendMode;
+        maxHours?: number;
+        minHours?: number;
+        excludeAppIds?: number[];
+      }
+    >({
+      query: ({ mode, maxHours = 0, minHours = 5, excludeAppIds = [] }) => {
+        const params = new URLSearchParams({
+          mode,
+          maxHours: String(maxHours),
+          minHours: String(minHours),
+        });
+        if (excludeAppIds.length > 0) {
+          params.set("excludeAppIds", excludeAppIds.join(","));
+        }
+        return `/steam/recommend?${params.toString()}`;
+      },
+    }),
   }),
 });
 
@@ -39,4 +62,5 @@ export const {
   useUnlinkSteamMutation,
   useGetGameAchievementsQuery,
   useGetSteamFriendsQuery,
+  useLazyRecommendSteamGameQuery,
 } = steamApi;

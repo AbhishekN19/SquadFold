@@ -399,19 +399,149 @@ async function fetchFeaturedSteamApps(): Promise<
   }
 }
 
-function pickAllTimePeakGame(
+const HL_CACHE_TTL_MS = 15 * 60 * 1000;
+
+let cachedLiveHigherLowerPool: {
+  games: HigherLowerGameItem[];
+  expiresAt: number;
+} | null = null;
+
+async function fetchLiveSteamPlayerCount(
+  appId: number,
+): Promise<number | null> {
+  try {
+    const res = await fetch(
+      `https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=${appId}`,
+      { signal: AbortSignal.timeout(3500) },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      response?: { result?: number; player_count?: number };
+    };
+    if (
+      data.response?.result === 1 &&
+      typeof data.response.player_count === "number" &&
+      data.response.player_count > 0
+    ) {
+      return data.response.player_count;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchMoreSteamCandidates(): Promise<
+  { appId: number; name: string }[]
+> {
+  const byId = new Map<number, string>();
+
+  const featured = await fetchFeaturedSteamApps();
+  for (const app of featured) {
+    byId.set(app.appId, app.name);
+  }
+
+  for (const seed of ALL_TIME_PEAK_GAMES) {
+    if (!byId.has(seed.appId)) {
+      byId.set(seed.appId, seed.name);
+    }
+  }
+
+  await Promise.allSettled([
+    (async () => {
+      const res = await fetch(
+        "https://store.steampowered.com/api/featured/?cc=us&l=en",
+        { signal: AbortSignal.timeout(4000) },
+      );
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        featured_win?: { id?: number; name?: string }[];
+        large_capsules?: { id?: number; name?: string }[];
+      };
+      for (const item of [
+        ...(data.featured_win ?? []),
+        ...(data.large_capsules ?? []),
+      ]) {
+        if (item.id && item.name && !byId.has(item.id)) {
+          byId.set(item.id, item.name.replace(/[™®©]/g, "").trim());
+        }
+      }
+    })(),
+    (async () => {
+      const res = await fetch(
+        "https://steamspy.com/api.php?request=top100in2weeks",
+        { signal: AbortSignal.timeout(4500) },
+      );
+      if (!res.ok) return;
+      const data = (await res.json()) as Record<
+        string,
+        { appid?: number; name?: string }
+      >;
+      for (const entry of Object.values(data)) {
+        if (entry?.appid && entry?.name && !byId.has(entry.appid)) {
+          byId.set(entry.appid, entry.name.replace(/[™®©]/g, "").trim());
+        }
+      }
+    })(),
+  ]);
+
+  return [...byId.entries()].map(([appId, name]) => ({ appId, name }));
+}
+
+async function getLiveHigherLowerPool(): Promise<HigherLowerGameItem[]> {
+  if (
+    cachedLiveHigherLowerPool &&
+    cachedLiveHigherLowerPool.expiresAt > Date.now()
+  ) {
+    return cachedLiveHigherLowerPool.games;
+  }
+
+  const candidates = await fetchMoreSteamCandidates();
+  const shuffled = [...candidates].sort(() => Math.random() - 0.5).slice(0, 90);
+
+  const liveGames: HigherLowerGameItem[] = [];
+  const BATCH_SIZE = 15;
+  for (let i = 0; i < shuffled.length; i += BATCH_SIZE) {
+    const batch = shuffled.slice(i, i + BATCH_SIZE);
+    const counts = await Promise.all(
+      batch.map((c) => fetchLiveSteamPlayerCount(c.appId)),
+    );
+    batch.forEach((c, idx) => {
+      const count = counts[idx];
+      if (count !== null && count > 0) {
+        liveGames.push({
+          appId: c.appId,
+          name: c.name,
+          value: count,
+          label: "live Steam players",
+        });
+      }
+    });
+  }
+
+  if (liveGames.length >= 10) {
+    cachedLiveHigherLowerPool = {
+      games: liveGames,
+      expiresAt: Date.now() + HL_CACHE_TTL_MS,
+    };
+    return liveGames;
+  }
+
+  return ALL_TIME_PEAK_GAMES;
+}
+
+async function pickLiveHigherLowerGame(
   sessionUsedIds: Set<number>,
   currentMatchIds: Set<number>,
-): HigherLowerGameItem {
-  let available = ALL_TIME_PEAK_GAMES.filter(
+): Promise<HigherLowerGameItem> {
+  const pool = await getLiveHigherLowerPool();
+  let available = pool.filter(
     (g) => !sessionUsedIds.has(g.appId) && !currentMatchIds.has(g.appId),
   );
 
   if (available.length === 0) {
     sessionUsedIds.clear();
-    available = ALL_TIME_PEAK_GAMES.filter(
-      (g) => !currentMatchIds.has(g.appId),
-    );
+    available = pool.filter((g) => !currentMatchIds.has(g.appId));
   }
 
   const picked = available[Math.floor(Math.random() * available.length)];
@@ -901,8 +1031,20 @@ export async function startTwitchGame(
     }, 1000);
   } else if (gameType === "higher_lower") {
     const usedAppIds = new Set<number>();
-    const gameA = pickAllTimePeakGame(room.usedHigherLowerAppIds, usedAppIds);
-    const gameB = pickAllTimePeakGame(room.usedHigherLowerAppIds, usedAppIds);
+    const [gameA, gameB] = await Promise.all([
+      pickLiveHigherLowerGame(room.usedHigherLowerAppIds, usedAppIds),
+      pickLiveHigherLowerGame(room.usedHigherLowerAppIds, usedAppIds),
+    ]);
+    if (gameA.appId === gameB.appId) {
+      const replacement = await pickLiveHigherLowerGame(
+        room.usedHigherLowerAppIds,
+        usedAppIds,
+      );
+      gameB.appId = replacement.appId;
+      gameB.name = replacement.name;
+      gameB.value = replacement.value;
+      gameB.label = replacement.label;
+    }
 
     room.game = {
       type: "higher_lower",
@@ -983,7 +1125,10 @@ export async function nextHigherLowerTurn(userId: string) {
   }
 
   const used = g.usedAppIds ?? new Set<number>([g.gameA.appId, g.gameB.appId]);
-  const nextGameB = pickAllTimePeakGame(room.usedHigherLowerAppIds, used);
+  const nextGameB = await pickLiveHigherLowerGame(
+    room.usedHigherLowerAppIds,
+    used,
+  );
 
   g.gameA = g.gameB;
   g.gameB = nextGameB;
