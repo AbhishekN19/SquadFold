@@ -1,4 +1,5 @@
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import { useAuth } from "../auth";
 import {
   useAcceptFriendRequestMutation,
   useGetFriendsQuery,
@@ -17,11 +18,14 @@ function getErrorMessage(err: unknown): string {
 
 export function useFriends() {
   const dispatch = useAppDispatch();
+  const { user } = useAuth();
   const { friendToRemove, error, success } = useAppSelector(
     (state) => state.friends,
   );
 
-  const { data, isLoading, isError } = useGetFriendsQuery();
+  const { data, isLoading, isError } = useGetFriendsQuery(undefined, {
+    skip: !user,
+  });
   const [sendRequestMutation, { isLoading: isSending }] =
     useSendFriendRequestMutation();
   const [acceptRequestMutation] = useAcceptFriendRequestMutation();
