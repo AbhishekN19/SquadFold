@@ -14,7 +14,9 @@ import {
 } from "@chakra-ui/react";
 import { useState, type SubmitEvent } from "react";
 import DailyPuzzlePanel from "./components/DailyPuzzlePanel";
+import Footer from "./components/Footer";
 import FriendsPanel from "./components/FriendsPanel";
+import GameRecommender from "./components/GameRecommender";
 import HomeHero from "./components/HomeHero";
 import Navbar, { type NavTab, type QuizMode } from "./components/Navbar";
 import SquadActivity from "./components/SquadActivity";
@@ -140,7 +142,13 @@ export default function App() {
 
   if (user) {
     return (
-      <Box minH="100vh" bg="brand.void" position="relative">
+      <Box
+        minH="100vh"
+        bg="brand.void"
+        position="relative"
+        display="flex"
+        flexDirection="column"
+      >
         <AmbientBackdrop />
         <Navbar
           activeTab={activeTab}
@@ -151,6 +159,8 @@ export default function App() {
 
         <Container
           maxW="7xl"
+          flex="1"
+          w="100%"
           px={{ base: 4, md: 8 }}
           py={{ base: 6, md: 8 }}
           position="relative"
@@ -171,6 +181,7 @@ export default function App() {
           {activeTab === "activity" && (
             <VStack align="stretch" gap={6}>
               <SteamCard />
+              <GameRecommender />
               <SquadActivity />
             </VStack>
           )}
@@ -206,6 +217,7 @@ export default function App() {
             </Box>
           )}
         </Container>
+        <Footer />
       </Box>
     );
   }

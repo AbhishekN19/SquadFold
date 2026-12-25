@@ -190,7 +190,7 @@ export default function TwitchGamesPanel() {
               <VStack gap={0.5}>
                 <Text fontWeight="700">HIGHER OR LOWER</Text>
                 <Text fontSize="2xs" opacity={0.85}>
-                  5 Turns · All-Time Steam Peak
+                  5 Turns · Live Steam Players
                 </Text>
               </VStack>
             </Button>
