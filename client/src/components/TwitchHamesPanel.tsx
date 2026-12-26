@@ -13,6 +13,7 @@ import {
   VStack,
 } from "@chakra-ui/react";
 import { useState, type SubmitEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { useTwitch } from "../features/twitch";
 import {
   goldButtonProps,
@@ -31,7 +32,12 @@ function steamImgFallback(appId: number) {
   return `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`;
 }
 
-export default function TwitchGamesPanel() {
+export default function TwitchGamesPanel({
+  activeGameSlug,
+}: {
+  activeGameSlug?: "tugofwar" | "higherlower" | "wordscramble";
+}) {
+  const navigate = useNavigate();
   const {
     room,
     error,
@@ -169,8 +175,15 @@ export default function TwitchGamesPanel() {
               {...primaryButtonProps}
               h="auto"
               py={3}
+              borderWidth={activeGameSlug === "tugofwar" ? "2px" : undefined}
+              borderColor={
+                activeGameSlug === "tugofwar" ? "brand.gold" : undefined
+              }
               loading={isStarting}
-              onClick={() => startGame("tug_of_war")}
+              onClick={() => {
+                navigate("/quiz/twitch/tugofwar");
+                void startGame("tug_of_war");
+              }}
             >
               <VStack gap={0.5}>
                 <Text fontWeight="700">CHAT TUG-OF-WAR</Text>
@@ -184,8 +197,15 @@ export default function TwitchGamesPanel() {
               {...goldButtonProps}
               h="auto"
               py={3}
+              borderWidth={activeGameSlug === "higherlower" ? "2px" : undefined}
+              borderColor={
+                activeGameSlug === "higherlower" ? "brand.cyan" : undefined
+              }
               loading={isStarting}
-              onClick={() => startGame("higher_lower")}
+              onClick={() => {
+                navigate("/quiz/twitch/higherlower");
+                void startGame("higher_lower");
+              }}
             >
               <VStack gap={0.5}>
                 <Text fontWeight="700">HIGHER OR LOWER</Text>
@@ -199,8 +219,15 @@ export default function TwitchGamesPanel() {
               {...outlineButtonProps}
               h="auto"
               py={3}
+              borderWidth={activeGameSlug === "wordscramble" ? "2px" : undefined}
+              borderColor={
+                activeGameSlug === "wordscramble" ? "brand.cyan" : undefined
+              }
               loading={isStarting}
-              onClick={() => startGame("word_scramble")}
+              onClick={() => {
+                navigate("/quiz/twitch/wordscramble");
+                void startGame("word_scramble");
+              }}
             >
               <VStack gap={0.5}>
                 <Text fontWeight="700" color="brand.text">

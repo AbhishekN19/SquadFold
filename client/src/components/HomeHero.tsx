@@ -10,6 +10,7 @@ import {
   VStack,
 } from "@chakra-ui/react";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../features/auth";
 import { useChallenge } from "../features/challenge";
 import { useFriends } from "../features/friends";
@@ -20,21 +21,11 @@ import {
   primaryButtonProps,
   squadCardProps,
 } from "../theme";
-import type { NavTab, QuizMode } from "./Navbar";
 
 const FALLBACK_APP_IDS = [230410, 1245620, 730, 367520, 1145360];
 
-interface HomeHeroProps {
-  onNavigate: (tab: NavTab) => void;
-  onSelectQuiz: (mode: QuizMode) => void;
-  onOpenAuth: (mode: "login" | "signup") => void;
-}
-
-export default function HomeHero({
-  onNavigate,
-  onSelectQuiz,
-  onOpenAuth,
-}: HomeHeroProps) {
+export default function HomeHero() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { challenge } = useChallenge();
   const { friends } = useFriends();
@@ -150,7 +141,7 @@ export default function HomeHero({
             <Button
               {...goldButtonProps}
               size="md"
-              onClick={() => onNavigate("quiz")}
+              onClick={() => navigate("/quiz")}
             >
               PLAY TODAY&apos;S QUIZ
             </Button>
@@ -158,8 +149,8 @@ export default function HomeHero({
               {...primaryButtonProps}
               size="md"
               onClick={() => {
-                if (!user) onOpenAuth("login");
-                else if (isLinked) onNavigate("activity");
+                if (!user) navigate("/login");
+                else if (isLinked) navigate("/activity");
                 else linkSteam();
               }}
             >
@@ -176,8 +167,8 @@ export default function HomeHero({
                 color: "#F3E8FF",
               }}
               onClick={() => {
-                if (!user) onOpenAuth("login");
-                else onSelectQuiz("twitch");
+                if (!user) navigate("/login");
+                else navigate("/quiz/twitch");
               }}
             >
               CONNECT TWITCH
@@ -185,14 +176,14 @@ export default function HomeHero({
             <Button
               {...outlineButtonProps}
               size="md"
-              onClick={() => onNavigate("activity")}
+              onClick={() => navigate("/activity")}
             >
               MY ACTIVITY
             </Button>
             <Button
               {...outlineButtonProps}
               size="md"
-              onClick={() => onNavigate("friends")}
+              onClick={() => navigate("/friends")}
             >
               SQUAD &amp; FRIENDS
             </Button>
@@ -206,7 +197,7 @@ export default function HomeHero({
           p={5}
           cursor="pointer"
           _hover={{ borderColor: "brand.gold" }}
-          onClick={() => onNavigate("quiz")}
+          onClick={() => navigate("/quiz/globalquiz")}
         >
           <Text fontSize="xs" color="brand.muted" letterSpacing="0.08em">
             {user ? "DAILY STREAK" : "GUEST TRIVIA"}
@@ -228,7 +219,7 @@ export default function HomeHero({
           p={5}
           cursor="pointer"
           _hover={{ borderColor: "brand.cyan" }}
-          onClick={() => (user ? onNavigate("friends") : onOpenAuth("signup"))}
+          onClick={() => navigate(user ? "/friends" : "/signup")}
         >
           <Text fontSize="xs" color="brand.muted" letterSpacing="0.08em">
             ACTIVE SQUAD
@@ -251,8 +242,8 @@ export default function HomeHero({
           cursor="pointer"
           _hover={{ borderColor: "brand.cyan" }}
           onClick={() => {
-            if (!user) onOpenAuth("login");
-            else if (isLinked) onNavigate("activity");
+            if (!user) navigate("/login");
+            else if (isLinked) navigate("/activity");
             else linkSteam();
           }}
         >

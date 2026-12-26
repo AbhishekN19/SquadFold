@@ -17,24 +17,28 @@ import {
 import { goldButtonProps, outlineButtonProps } from "../theme";
 import SquadModal from "./SquadModal";
 
-interface BubbleItem {
-  id: string;
-  appId: number;
+interface PlayerSlice {
   userId: string;
   username: string;
-  gameName: string;
   minutes: number;
   color: string;
 }
 
+interface GameBubbleItem {
+  appId: number;
+  gameName: string;
+  totalMinutes: number;
+  players: PlayerSlice[];
+}
+
 interface HierarchyNodeData {
-  children?: BubbleItem[];
+  children?: GameBubbleItem[];
 }
 
 const PLAYER_COLORS = ["#039FBE", "#F4AF1B", "#38BDF8", "#A855F7", "#22C55E"];
 
 const WIDTH = 640;
-const HEIGHT = 400;
+const HEIGHT = 420;
 
 function getSteamImageUrl(appId: number): string {
   return `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`;
@@ -50,12 +54,12 @@ interface Props {
 }
 
 export default function SquadBubbleChart({ squad, metric }: Props) {
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [hoveredAppId, setHoveredAppId] = useState<number | null>(null);
+  const [selectedAppId, setSelectedAppId] = useState<number | null>(null);
 
   const { leaves, legend } = useMemo(() => {
-    const items: BubbleItem[] = [];
     const playerLegend: { username: string; color: string }[] = [];
+    const byApp = new Map<number, GameBubbleItem>();
 
     squad.forEach((member, idx) => {
       if (member.status !== "synced") return;
@@ -67,30 +71,50 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
           metric === "weekly" ? game.weeklyMinutes : game.totalMinutes;
         if (minutes <= 0) continue;
 
-        items.push({
-          id: `${member.userId}-${game.appId}`,
-          appId: game.appId,
-          userId: member.userId,
-          username: member.username,
-          gameName: game.name,
-          minutes,
-          color,
-        });
+        const existing = byApp.get(game.appId);
+        if (existing) {
+          existing.totalMinutes += minutes;
+          existing.players.push({
+            userId: member.userId,
+            username: member.username,
+            minutes,
+            color,
+          });
+        } else {
+          byApp.set(game.appId, {
+            appId: game.appId,
+            gameName: game.name,
+            totalMinutes: minutes,
+            players: [
+              {
+                userId: member.userId,
+                username: member.username,
+                minutes,
+                color,
+              },
+            ],
+          });
+        }
       }
     });
+
+    const items = [...byApp.values()].map((item) => ({
+      ...item,
+      players: [...item.players].sort((a, b) => b.minutes - a.minutes),
+    }));
 
     if (items.length === 0) {
       return { leaves: [], legend: playerLegend };
     }
 
     const root = d3
-      .hierarchy<HierarchyNodeData | BubbleItem>({ children: items })
-      .sum((d) => ("minutes" in d ? d.minutes : 0));
+      .hierarchy<HierarchyNodeData | GameBubbleItem>({ children: items })
+      .sum((d) => ("totalMinutes" in d ? d.totalMinutes : 0));
 
     const pack = d3
-      .pack<HierarchyNodeData | BubbleItem>()
+      .pack<HierarchyNodeData | GameBubbleItem>()
       .size([WIDTH, HEIGHT])
-      .padding(6);
+      .padding(8);
 
     return {
       leaves: pack(root).leaves(),
@@ -98,9 +122,14 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
     };
   }, [squad, metric]);
 
-  const hovered = leaves.find((l) => "id" in l.data && l.data.id === hoveredId);
+  const hoveredLeaf = leaves.find(
+    (l) => "appId" in l.data && l.data.appId === hoveredAppId,
+  );
+  const hovered =
+    hoveredLeaf && "appId" in hoveredLeaf.data ? hoveredLeaf.data : null;
+
   const selectedLeaf = leaves.find(
-    (l) => "id" in l.data && l.data.id === selectedId,
+    (l) => "appId" in l.data && l.data.appId === selectedAppId,
   );
   const selected =
     selectedLeaf && "appId" in selectedLeaf.data ? selectedLeaf.data : null;
@@ -112,10 +141,6 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
   } = useGetGameAchievementsQuery(selected?.appId ?? 0, {
     skip: !selected,
   });
-
-  const selectedPlayerEntry = achievementsData?.squad.find(
-    (s) => s.userId === selected?.userId,
-  );
 
   if (leaves.length === 0) {
     return (
@@ -137,6 +162,11 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
     );
   }
 
+  const pieGen = d3
+    .pie<PlayerSlice>()
+    .value((d) => d.minutes)
+    .sort(null);
+
   return (
     <VStack align="stretch" gap={3}>
       <Box
@@ -147,17 +177,15 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
         p={{ base: 2, sm: 4 }}
       >
         <Box minH="24px" mb={1} textAlign="center" px={2}>
-          {hovered && "gameName" in hovered.data ? (
+          {hovered ? (
             <Text fontSize="xs" fontWeight="600" color="brand.text">
               <Box as="span" color="brand.gold">
-                {hovered.data.username}
+                {hovered.gameName}
               </Box>
               {" · "}
-              {hovered.data.gameName}
-              {" · "}
-              <Box as="span" color="brand.cyan">
-                {(hovered.data.minutes / 60).toFixed(1)} hrs
-              </Box>
+              {hovered.players
+                .map((p) => `${p.username}: ${(p.minutes / 60).toFixed(1)}h`)
+                .join(" vs ")}
               {" · "}
               <Box as="span" color="brand.muted">
                 Click to expand
@@ -165,8 +193,8 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
             </Text>
           ) : (
             <Text fontSize="xs" color="brand.muted">
-              Hover to inspect · Click or tap any bubble to expand & compare
-              achievements
+              Each circle is a game split by player hours · Hover to inspect ·
+              Click to compare achievements
             </Text>
           )}
         </Box>
@@ -183,11 +211,14 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
         >
           <defs>
             {leaves.map((leaf) => {
-              if (!("id" in leaf.data)) return null;
-              const isHovered = hoveredId === leaf.data.id;
-              const clipR = isHovered ? Math.max(leaf.r, 108) : leaf.r;
+              if (!("appId" in leaf.data)) return null;
+              const isHovered = hoveredAppId === leaf.data.appId;
+              const clipR = isHovered ? Math.max(leaf.r, 112) : leaf.r;
               return (
-                <clipPath key={leaf.data.id} id={`bubble-clip-${leaf.data.id}`}>
+                <clipPath
+                  key={leaf.data.appId}
+                  id={`game-circle-clip-${leaf.data.appId}`}
+                >
                   <circle r={clipR} />
                 </clipPath>
               );
@@ -196,19 +227,21 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
 
           {[...leaves]
             .sort((a, b) => {
-              const aHovered = "id" in a.data && a.data.id === hoveredId ? 1 : 0;
-              const bHovered = "id" in b.data && b.data.id === hoveredId ? 1 : 0;
-              return aHovered - bHovered;
+              const aH =
+                "appId" in a.data && a.data.appId === hoveredAppId ? 1 : 0;
+              const bH =
+                "appId" in b.data && b.data.appId === hoveredAppId ? 1 : 0;
+              return aH - bH;
             })
             .map((leaf) => {
-              if (!("id" in leaf.data)) return null;
+              if (!("appId" in leaf.data)) return null;
               const d = leaf.data;
-              const isHovered = hoveredId === d.id;
-              const dimmed = hoveredId !== null && !isHovered;
+              const isHovered = hoveredAppId === d.appId;
+              const dimmed = hoveredAppId !== null && !isHovered;
 
-              const hoverR = Math.max(leaf.r, 108);
+              const hoverR = Math.max(leaf.r, 112);
               const activeR = isHovered ? hoverR : leaf.r;
-              const scale = dimmed ? 0.72 : 1;
+              const scale = dimmed ? 0.75 : 1;
 
               const tx = isHovered
                 ? Math.min(Math.max(leaf.x, hoverR + 6), WIDTH - hoverR - 6)
@@ -216,6 +249,16 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
               const ty = isHovered
                 ? Math.min(Math.max(leaf.y, hoverR + 6), HEIGHT - hoverR - 6)
                 : leaf.y;
+
+              const arcs = pieGen(d.players);
+              const arcGen = d3
+                .arc<d3.PieArcDatum<PlayerSlice>>()
+                .innerRadius(0)
+                .outerRadius(activeR);
+              const labelArcGen = d3
+                .arc<d3.PieArcDatum<PlayerSlice>>()
+                .innerRadius(activeR * 0.52)
+                .outerRadius(activeR * 0.52);
 
               const maxChars = Math.max(8, Math.floor(leaf.r / 5.2));
               const shortName =
@@ -225,19 +268,18 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
 
               return (
                 <g
-                  key={d.id}
+                  key={d.appId}
                   transform={`translate(${tx}, ${ty}) scale(${scale})`}
-                  onMouseEnter={() => setHoveredId(d.id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                  onClick={() => setSelectedId(d.id)}
+                  onMouseEnter={() => setHoveredAppId(d.appId)}
+                  onMouseLeave={() => setHoveredAppId(null)}
+                  onClick={() => setSelectedAppId(d.appId)}
                   style={{
                     cursor: "pointer",
-                    opacity: dimmed ? 0.3 : 1,
+                    opacity: dimmed ? 0.32 : 1,
                     transition:
                       "transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease",
                   }}
                 >
-                  <circle r={activeR} fill={d.color} fillOpacity={0.2} />
                   <image
                     href={getSteamImageUrl(d.appId)}
                     x={-activeR}
@@ -245,22 +287,61 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
                     width={activeR * 2}
                     height={activeR * 2}
                     preserveAspectRatio="xMidYMid slice"
-                    clipPath={`url(#bubble-clip-${d.id})`}
+                    clipPath={`url(#game-circle-clip-${d.appId})`}
                   />
+
+                  {arcs.map((arcItem) => {
+                    const p = arcItem.data;
+                    const pathData = arcGen(arcItem) ?? "";
+                    const [lx, ly] = labelArcGen.centroid(arcItem);
+                    const angleSpan = arcItem.endAngle - arcItem.startAngle;
+                    const showSliceLabel =
+                      d.players.length > 1 &&
+                      (isHovered || (activeR >= 56 && angleSpan >= 0.7));
+
+                    return (
+                      <g key={p.userId}>
+                        <path
+                          d={pathData}
+                          fill={p.color}
+                          fillOpacity={isHovered ? 0.34 : 0.44}
+                          stroke="#000000"
+                          strokeWidth={d.players.length > 1 ? 1.8 : 0}
+                        />
+                        {showSliceLabel && (
+                          <text
+                            x={lx}
+                            y={ly}
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fill="#F8FAFC"
+                            fontSize={isHovered ? "11" : "9.5"}
+                            fontWeight="700"
+                            style={{
+                              pointerEvents: "none",
+                              textShadow: "0 1px 4px rgba(0,0,0,0.95)",
+                            }}
+                          >
+                            {(p.minutes / 60).toFixed(0)}h
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+
                   <circle
                     r={activeR}
-                    fill={d.color}
-                    fillOpacity={isHovered ? 0.1 : 0.36}
-                    stroke={isHovered ? "#F4AF1B" : d.color}
+                    fill="none"
+                    stroke={isHovered ? "#F4AF1B" : "rgba(248, 250, 252, 0.35)"}
                     strokeWidth={isHovered ? 3 : 1.5}
                   />
 
                   {isHovered ? (
                     <foreignObject
-                      x={-activeR * 0.8}
-                      y={-activeR * 0.55}
-                      width={activeR * 1.6}
-                      height={activeR * 1.1}
+                      x={-activeR * 0.78}
+                      y={-activeR * 0.45}
+                      width={activeR * 1.56}
+                      height={activeR * 0.9}
                       style={{ pointerEvents: "none" }}
                     >
                       <Box
@@ -270,47 +351,54 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
                         alignItems="center"
                         justifyContent="center"
                         textAlign="center"
-                        px={2}
+                        px={1}
                       >
                         <Box
-                          bg="rgba(0, 0, 0, 0.84)"
+                          bg="rgba(0, 0, 0, 0.86)"
                           borderWidth="1px"
-                          borderColor="rgba(244, 175, 27, 0.55)"
+                          borderColor="rgba(244, 175, 27, 0.6)"
                           borderRadius="lg"
-                          px={3}
-                          py={2}
+                          px={2.5}
+                          py={1.5}
                           maxW="100%"
                         >
                           <Text
                             color="#F8FAFC"
                             fontSize="xs"
                             fontWeight="700"
-                            lineHeight="1.25"
+                            lineHeight="1.2"
                             wordBreak="break-word"
                           >
                             {d.gameName}
                           </Text>
-                          <Text
-                            color="#F4AF1B"
-                            fontSize="xs"
-                            fontWeight="700"
-                            mt={0.5}
-                          >
-                            {(d.minutes / 60).toFixed(1)} hrs
-                          </Text>
+                          <VStack gap={0} mt={1}>
+                            {d.players.slice(0, 3).map((p) => (
+                              <Text
+                                key={p.userId}
+                                fontSize="2xs"
+                                fontWeight="700"
+                                style={{ color: p.color }}
+                              >
+                                {p.username}: {(p.minutes / 60).toFixed(1)}h
+                              </Text>
+                            ))}
+                          </VStack>
                         </Box>
                       </Box>
                     </foreignObject>
                   ) : (
-                    leaf.r >= 52 && (
+                    leaf.r >= 46 && (
                       <>
                         <text
                           textAnchor="middle"
                           dy="-0.15em"
                           fill="#F8FAFC"
-                          fontSize={Math.min(13, Math.max(10, leaf.r / 4.5))}
+                          fontSize={Math.min(13, Math.max(9.5, leaf.r / 4.5))}
                           fontWeight="700"
-                          style={{ textShadow: "0 1px 4px rgba(0,0,0,0.95)" }}
+                          style={{
+                            pointerEvents: "none",
+                            textShadow: "0 1px 5px rgba(0,0,0,0.98)",
+                          }}
                         >
                           {shortName}
                         </text>
@@ -318,11 +406,14 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
                           textAnchor="middle"
                           dy="1.15em"
                           fill="#F4AF1B"
-                          fontSize={Math.min(11, Math.max(9, leaf.r / 5.2))}
+                          fontSize={Math.min(11, Math.max(8.5, leaf.r / 5.2))}
                           fontWeight="700"
-                          style={{ textShadow: "0 1px 4px rgba(0,0,0,0.95)" }}
+                          style={{
+                            pointerEvents: "none",
+                            textShadow: "0 1px 5px rgba(0,0,0,0.98)",
+                          }}
                         >
-                          {(d.minutes / 60).toFixed(1)}h
+                          {(d.totalMinutes / 60).toFixed(1)}h
                         </text>
                       </>
                     )
@@ -348,7 +439,7 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
 
       <SquadModal
         open={Boolean(selected)}
-        onClose={() => setSelectedId(null)}
+        onClose={() => setSelectedAppId(null)}
         title={selected?.gameName}
         maxW={{ base: "95vw", md: "540px" }}
         borderColor="brand.cyan"
@@ -369,7 +460,7 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
             <>
               <Button
                 {...outlineButtonProps}
-                onClick={() => setSelectedId(null)}
+                onClick={() => setSelectedAppId(null)}
               >
                 Close
               </Button>
@@ -388,17 +479,23 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
       >
         {selected && (
           <>
-            <Text color="brand.muted" fontSize="sm" mb={4}>
-              Played by{" "}
-              <Box as="span" color="brand.gold" fontWeight="700">
-                {selected.username}
-              </Box>
-              {" · "}
-              <Box as="span" color="brand.cyan" fontWeight="700">
-                {(selected.minutes / 60).toFixed(1)} hrs
-              </Box>{" "}
-              ({metric === "weekly" ? "this week" : "all-time"})
-            </Text>
+            <HStack gap={2} flexWrap="wrap" mb={4}>
+              {selected.players.map((p) => (
+                <Box
+                  key={p.userId}
+                  px={2.5}
+                  py={1}
+                  borderRadius="full"
+                  bg="brand.void"
+                  borderWidth="1px"
+                  style={{ borderColor: p.color }}
+                >
+                  <Text fontSize="xs" fontWeight="700" style={{ color: p.color }}>
+                    {p.username}: {(p.minutes / 60).toFixed(1)} hrs
+                  </Text>
+                </Box>
+              ))}
+            </HStack>
 
             <Separator borderColor="rgba(148, 163, 184, 0.16)" mb={4} />
 
@@ -432,22 +529,10 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
                     bg="brand.void"
                     borderRadius="lg"
                     borderWidth="1px"
-                    borderColor={
-                      entry.userId === selected.userId
-                        ? "brand.cyan"
-                        : "rgba(148, 163, 184, 0.15)"
-                    }
+                    borderColor="rgba(148, 163, 184, 0.15)"
                   >
                     <HStack justify="space-between" mb={1.5}>
-                      <Text
-                        fontSize="sm"
-                        fontWeight="700"
-                        color={
-                          entry.userId === selected.userId
-                            ? "brand.gold"
-                            : "brand.text"
-                        }
-                      >
+                      <Text fontSize="sm" fontWeight="700" color="brand.text">
                         {entry.username}
                       </Text>
                       <Text
@@ -482,47 +567,6 @@ export default function SquadBubbleChart({ squad, metric }: Props) {
                     )}
                   </Box>
                 ))}
-
-                {selectedPlayerEntry?.available &&
-                  selectedPlayerEntry.recentUnlocked.length > 0 && (
-                    <Box mt={2}>
-                      <Text
-                        fontSize="xs"
-                        fontWeight="700"
-                        letterSpacing="0.08em"
-                        color="brand.muted"
-                        mb={2}
-                      >
-                        RECENT UNLOCKS ({selected.username})
-                      </Text>
-                      <VStack align="stretch" gap={1.5}>
-                        {selectedPlayerEntry.recentUnlocked.map((a) => (
-                          <Box
-                            key={a.apiName}
-                            px={3}
-                            py={2}
-                            bg="brand.void"
-                            borderRadius="md"
-                            borderWidth="1px"
-                            borderColor="rgba(244, 175, 27, 0.25)"
-                          >
-                            <Text
-                              fontSize="xs"
-                              fontWeight="700"
-                              color="brand.gold"
-                            >
-                              {a.name}
-                            </Text>
-                            {a.description && (
-                              <Text fontSize="xs" color="brand.muted">
-                                {a.description}
-                              </Text>
-                            )}
-                          </Box>
-                        ))}
-                      </VStack>
-                    </Box>
-                  )}
               </VStack>
             ) : null}
           </>
