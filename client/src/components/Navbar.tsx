@@ -10,19 +10,13 @@ import {
   Portal,
   Text,
 } from "@chakra-ui/react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../features/auth";
 import { useSteam } from "../features/steam";
 import { goldButtonProps, outlineButtonProps } from "../theme";
 
 export type NavTab = "home" | "quiz" | "activity" | "friends" | "feed";
 export type QuizMode = "global" | "squad" | "twitch";
-interface NavbarProps {
-  activeTab: NavTab;
-  quizMode: QuizMode;
-  onSelectTab: (tab: NavTab) => void;
-  onSelectQuiz: (mode: QuizMode) => void;
-  onOpenAuth: (mode: "login" | "signup") => void;
-}
 
 function navButtonStyles(isActive: boolean) {
   return {
@@ -43,15 +37,17 @@ function navButtonStyles(isActive: boolean) {
   };
 }
 
-export default function Navbar({
-  activeTab,
-  quizMode,
-  onSelectTab,
-  onSelectQuiz,
-  onOpenAuth,
-}: NavbarProps) {
+export default function Navbar() {
   const { user, logout } = useAuth();
   const { isLinked, linkSteam, unlinkSteam, isUnlinking } = useSteam();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const pathname = location.pathname;
+  const isHome = pathname === "/" || pathname.startsWith("/home");
+  const isQuiz = pathname.startsWith("/quiz");
+  const isActivity = pathname.startsWith("/activity");
+  const isFriends = pathname.startsWith("/friends");
 
   const initial = user ? user.username.charAt(0).toUpperCase() : "?";
 
@@ -72,7 +68,7 @@ export default function Navbar({
           <HStack
             gap={2}
             cursor="pointer"
-            onClick={() => onSelectTab("home")}
+            onClick={() => navigate("/home")}
             _hover={{ opacity: 0.9 }}
           >
             <Heading
@@ -97,131 +93,29 @@ export default function Navbar({
 
           <HStack gap={1.5} flexWrap="wrap">
             <Button
-              {...navButtonStyles(activeTab === "home")}
-              onClick={() => onSelectTab("home")}
+              {...navButtonStyles(isHome)}
+              onClick={() => navigate("/home")}
             >
               HOME
             </Button>
 
-            <Menu.Root>
-              <Menu.Trigger asChild>
-                <Button {...navButtonStyles(activeTab === "quiz")}>
-                  QUIZ ▾
-                </Button>
-              </Menu.Trigger>
-              <Portal>
-                <Menu.Positioner zIndex={1200}>
-                  <Menu.Content
-                    bg="brand.surface"
-                    borderWidth="1px"
-                    borderColor="brand.border"
-                    borderRadius="xl"
-                    p={1.5}
-                    minW="210px"
-                    boxShadow="0 16px 40px rgba(0, 0, 0, 0.85)"
-                  >
-                    <Menu.Item
-                      value="global"
-                      borderRadius="lg"
-                      px={3}
-                      py={2}
-                      cursor="pointer"
-                      bg={
-                        activeTab === "quiz" && quizMode === "global"
-                          ? "rgba(3, 159, 190, 0.16)"
-                          : "transparent"
-                      }
-                      color={
-                        activeTab === "quiz" && quizMode === "global"
-                          ? "brand.cyan"
-                          : "brand.text"
-                      }
-                      _hover={{ bg: "rgba(3, 159, 190, 0.12)" }}
-                      onClick={() => onSelectQuiz("global")}
-                    >
-                      <Box>
-                        <Text fontSize="sm" fontWeight="700">
-                          Global Daily Sprint
-                        </Text>
-                        <Text fontSize="xs" color="brand.muted">
-                          3-question gaming trivia
-                        </Text>
-                      </Box>
-                    </Menu.Item>
-                    <Menu.Item
-                      value="twitch"
-                      borderRadius="lg"
-                      px={3}
-                      py={2}
-                      mt={1}
-                      cursor="pointer"
-                      bg={
-                        activeTab === "quiz" && quizMode === "twitch"
-                          ? "rgba(3, 159, 190, 0.16)"
-                          : "transparent"
-                      }
-                      color={
-                        activeTab === "quiz" && quizMode === "twitch"
-                          ? "brand.cyan"
-                          : "brand.text"
-                      }
-                      _hover={{ bg: "rgba(3, 159, 190, 0.12)" }}
-                      onClick={() => onSelectQuiz("twitch")}
-                    >
-                      <Box>
-                        <Text fontSize="sm" fontWeight="700">
-                          Twitch Chat Arcade
-                        </Text>
-                        <Text fontSize="xs" color="brand.muted">
-                          Tug-of-War, Higher/Lower &amp; Scramble
-                        </Text>
-                      </Box>
-                    </Menu.Item>
-
-                    <Menu.Item
-                      value="squad"
-                      borderRadius="lg"
-                      px={3}
-                      py={2}
-                      mt={1}
-                      cursor="pointer"
-                      bg={
-                        activeTab === "quiz" && quizMode === "squad"
-                          ? "rgba(244, 175, 27, 0.16)"
-                          : "transparent"
-                      }
-                      color={
-                        activeTab === "quiz" && quizMode === "squad"
-                          ? "brand.gold"
-                          : "brand.text"
-                      }
-                      _hover={{ bg: "rgba(244, 175, 27, 0.12)" }}
-                      onClick={() => onSelectQuiz("squad")}
-                    >
-                      <Box>
-                        <Text fontSize="sm" fontWeight="700">
-                          Know Your Squad
-                        </Text>
-                        <Text fontSize="xs" color="brand.muted">
-                          Blurred banners &amp; friend stats
-                        </Text>
-                      </Box>
-                    </Menu.Item>
-                  </Menu.Content>
-                </Menu.Positioner>
-              </Portal>
-            </Menu.Root>
+            <Button
+              {...navButtonStyles(isQuiz)}
+              onClick={() => navigate("/quiz")}
+            >
+              QUIZ
+            </Button>
 
             <Button
-              {...navButtonStyles(activeTab === "activity")}
-              onClick={() => onSelectTab("activity")}
+              {...navButtonStyles(isActivity)}
+              onClick={() => navigate("/activity")}
             >
               MY ACTIVITY
             </Button>
 
             <Button
-              {...navButtonStyles(activeTab === "friends")}
-              onClick={() => onSelectTab("friends")}
+              {...navButtonStyles(isFriends)}
+              onClick={() => navigate("/friends")}
             >
               FRIENDS
             </Button>
@@ -375,14 +269,14 @@ export default function Navbar({
               <Button
                 {...outlineButtonProps}
                 size="sm"
-                onClick={() => onOpenAuth("login")}
+                onClick={() => navigate("/login")}
               >
                 LOG IN
               </Button>
               <Button
                 {...goldButtonProps}
                 size="sm"
-                onClick={() => onOpenAuth("signup")}
+                onClick={() => navigate("/signup")}
               >
                 SIGN UP
               </Button>
